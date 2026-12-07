@@ -38,6 +38,12 @@ export class SupabaseBackend {
     if (error) throw normalize(error);
   }
   async signOut() { await this.sb.auth.signOut(); this.cache = {}; }
+  // התנסות: כניסה אנונימית, ואז הכנת "מתמחה לדוגמה" בשרת (קריאה חלקית ותשובות אקראיות)
+  async startDemo() {
+    const { error } = await this.sb.auth.signInAnonymously();
+    if (error) throw normalize(error);
+    await this._rpc('start_demo');
+  }
   // קישור הזמנה או איפוס שנשלח דרך #/welcome: מנצלים את הקוד החד-פעמי רק עכשיו, בלחיצה
   async verifyLink(token_hash, type) {
     const { error } = await this.sb.auth.verifyOtp({ token_hash, type });
@@ -195,7 +201,7 @@ export class SupabaseBackend {
   // ---------- מרצה ומנהל ----------
   setOpen(kind, ref, open) { return this._rpc('set_open', { p_kind: kind, p_ref: ref, p_open: open }); }
   setOverride(userId, kind, ref, on) { return this._rpc('set_override', { p_user: userId, p_kind: kind, p_ref: ref, p_on: on }); }
-  async cohorts() { return this._sel(this.sb.from('cohorts').select('*').order('created_at')); }
+  async cohorts() { return this._sel(this.sb.from('cohorts').select('*').eq('is_demo', false).order('created_at')); }
   cohortOverview(cid) { return this._rpc('cohort_overview', { p_cohort: cid }); }
   cohortTopicStats(cid) { return this._rpc('cohort_topic_stats', { p_cohort: cid }); }
   cohortTopWrong(cid, limit = 20) { return this._rpc('cohort_top_wrong', { p_cohort: cid, p_limit: limit }); }
@@ -207,7 +213,7 @@ export class SupabaseBackend {
     return this._sel(this.sb.from('cohort_lecturers').delete().eq('cohort_id', cohortId).eq('lecturer_id', lecturerId));
   }
   async ask({ question, num = null, history = [] }) {
-    const { data, error } = await this.sb.functions.invoke('ask', { body: { question, num, history } });
+    const { data, error } = await this.sb.functions.invoke('ask', { body: { question, num, history, device: deviceId() } });
     if (error) {
       let detail = null;
       try { detail = await error.context?.json?.(); } catch { /* ignore */ }
@@ -224,6 +230,15 @@ export class SupabaseBackend {
     }
     return data;
   }
+}
+
+// מזהה מכשיר אקראי, לצורך מגבלת השאלה האחת בהתנסות בלבד
+export function deviceId() {
+  try {
+    let d = localStorage.getItem('stagea-device');
+    if (!d) { d = crypto.randomUUID(); localStorage.setItem('stagea-device', d); }
+    return d;
+  } catch { return null; }
 }
 
 function normalize(e) {

@@ -103,9 +103,25 @@ export default async function loginView(ctx, r) {
       ${demo ? `<div class="field"><label for="role">להיכנס בתור</label><select id="role" class="input"><option value="resident">מתמחה</option><option value="lecturer">מרצה</option><option value="admin">מנהל</option></select></div>` : ''}
       <div class="alert bad hidden" data-err></div>
       <button class="btn">כניסה</button>
-      <a href="#/forgot" class="small">שכחתי סיסמה</a></form></div></div>`,
+      <a href="#/forgot" class="small">שכחתי סיסמה</a></form>
+      <div class="demo-entry">
+        <p class="small">רוצים להתרשם לפני שמצטרפים? אפשר להיכנס כמתמחה לדוגמה, בלי הרשמה.</p>
+        <button type="button" class="btn secondary" data-demo>כניסה להתנסות</button>
+        <div class="alert bad hidden" data-demo-err></div>
+      </div></div></div>`,
     mount(root) {
       root.querySelector('#em').focus();
+      root.querySelector('[data-demo]').onclick = async e => {
+        const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'מכינים את ההתנסות…';
+        try {
+          await ctx.api.startDemo();
+          if (await ctx.reloadSession()) ctx.go('');
+        } catch (ex) {
+          const el = root.querySelector('[data-demo-err]');
+          el.textContent = /anonymous/i.test(ex.message || '') ? 'ההתנסות עוד לא הופעלה. אפשר לנסות שוב מאוחר יותר.' : 'לא הצלחנו להיכנס להתנסות. כדאי לנסות שוב בעוד דקה.';
+          el.classList.remove('hidden'); btn.disabled = false; btn.textContent = 'כניסה להתנסות';
+        }
+      };
       root.querySelector('[data-form]').addEventListener('submit', async e => {
         e.preventDefault();
         const btn = e.target.querySelector('button'); btn.disabled = true;

@@ -10,6 +10,7 @@ const ERR = {
   model_error: () => 'לא התקבלה תשובה. כדאי לנסות שוב בעוד רגע.',
   busy: () => 'השירות עמוס כרגע. כדאי לנסות שוב בעוד דקה.',
   empty_question: () => 'כדאי לכתוב שאלה של כמה מילים לפחות.',
+  demo_limit: () => 'במצב התנסות אפשר לשאול שאלה אחת. מתמחים בתוכנית יכולים לשאול עוד הרבה שאלות בכל יום.',
 };
 const EXAMPLES = {
   session: ['מה ההבדל בין שני המושגים המרכזיים בפרק?', 'אילו נקודות בפרק מסומנות כחשובות לבחינה?'],
@@ -50,6 +51,7 @@ export function askPanel(ctx, { num = null, title = '' } = {}) {
         <textarea id="ask-q-${scope}" rows="2" maxlength="600" placeholder="מה רוצים לברר?" data-q></textarea>
         <button class="btn" data-send>לשאול ${icon('play', 16)}</button>
       </form>
+      ${ctx.profile?.is_demo ? '<p class="small ask-demo">במצב התנסות אפשר לשאול שאלה אחת.</p>' : ''}
       <p class="xs muted ask-foot" data-foot>השאלות נשלחות לשירות AI חיצוני, ולכן לא כותבים בהן פרטים מזהים של מטופלים. התשובות יכולות לטעות; הקישורים לחומר הם המקור הקובע.${ctx.api.demo ? ' במצב הדגמה מוצגות רק הפסקאות שהתאימו לחיפוש.' : ''}</p>
     </div>`;
 

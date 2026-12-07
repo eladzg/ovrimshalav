@@ -137,6 +137,7 @@ function shell(active, view) {
           <a class="brand" href="#/"><span class="brand-mark" aria-hidden="true">א</span><span class="brand-name">שלב א'</span></a>
           <a class="icon-btn" href="#/settings" aria-label="הגדרות">${icon('settings')}</a>
         </header>
+        ${ctx.profile?.is_demo ? `<div class="demo-bar" role="status"><span>מצב התנסות: נכנסתם כמתמחה לדוגמה. אפשר לנסות הכול, וההתקדמות נמחקת אחרי כמה ימים.</span><button type="button" class="btn ghost" data-logout>יציאה</button></div>` : ''}
         <div class="inner">${view.main}</div>
       </main>
       ${aside}

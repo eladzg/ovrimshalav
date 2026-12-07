@@ -15,13 +15,13 @@ export default async function settingsView(ctx) {
         <fieldset class="stack" style="border:0;padding:0;margin:0"><legend class="small" style="font-weight:600;margin-bottom:6px">גודל טקסט</legend>
           <div class="row">${opt('text', 's', 'קטן', text)}${opt('text', 'm', 'רגיל', text)}${opt('text', 'l', 'גדול', text)}${opt('text', 'xl', 'גדול מאוד', text)}</div></fieldset>
       </section>
-      <section class="card stack"><h2>החשבון שלי</h2>
+      ${ctx.profile.is_demo ? `<section class="card stack"><h2>החשבון שלי</h2><p class="small">זה חשבון התנסות של מתמחה לדוגמה. אין לו סיסמה, והוא נמחק אחרי כמה ימים. מתמחים בתוכנית מקבלים חשבון אישי מהמרצה.</p></section>` : `<section class="card stack"><h2>החשבון שלי</h2>
         <p class="small">${esc(ctx.profile.full_name)} · <span class="ltr">${esc(ctx.profile.email)}</span></p>
         <p class="small muted">כדי לשנות סיסמה, אפשר לבקש מהמרצה קישור איפוס.</p>
         ${staff && !ctx.api.demo ? `<div class="stack"><h3>אימות דו-שלבי</h3>
           ${factors.length ? '<span class="chip ok" style="align-self:flex-start">פעיל</span>' : `<p class="small">מומלץ למרצים ולמנהל: בכל כניסה יתבקש גם קוד מאפליקציית אימות (Google Authenticator, Microsoft Authenticator וכדומה).</p>
           <button class="btn secondary" data-mfa style="align-self:flex-start">${icon('lock', 18)} הפעלת אימות דו-שלבי</button><div data-mfa-box></div>`}</div>` : ''}
-      </section>
+      </section>`}
       <section class="card stack"><h2>פרטיות</h2>
         <p class="small">נשמרים רק שם, כתובת דואר, המחזור ונתוני הלמידה, ובנוסף תיעוד כללי של השימוש במערכת לשיפור החומרים. רואים אותם רק אתם, המרצים של המחזור ואחראי התוכנית. הנתונים מאוחסנים באירופה. אפשר לבקש מהמרצה למחוק את החשבון ואת כל הנתונים.</p></section>
       <section class="card stack"><h2>התקנה כאפליקציה</h2>

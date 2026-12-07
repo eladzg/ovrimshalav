@@ -682,3 +682,13 @@ label.row { max-width: 100%; flex-wrap: wrap; }
 .drawer .ask { flex: 1; min-height: 0; }
 .drawer .ask-log { flex: 1; min-height: 0; overflow-y: auto; padding-inline-end: 4px; }
 .drawer:not([hidden]) { overflow: hidden; }
+
+/* ---------- מצב התנסות ---------- */
+.demo-entry { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.demo-entry p { margin: 0; color: var(--ink-3); }
+.demo-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 16px; padding: 10px 14px; border-radius: var(--r-sm); background: var(--ice); color: var(--navy); font-size: .9rem; }
+.demo-bar .btn { padding: 6px 12px; min-height: 0; }
+.ask-demo { margin: 0; color: var(--ver); }
+.auth .form { align-content: center; }
+.demo-entry { width: min(380px, 100%); }
+.demo-bar { max-width: 980px; }

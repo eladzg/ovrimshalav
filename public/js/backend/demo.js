@@ -59,6 +59,25 @@ export class DemoBackend {
     this._save();
   }
   async signOut() { this.s.user = null; this._save(); }
+  // התנסות: מתמחה לדוגמה שקרא חלק מהפרק וענה על חלק מהשאלות
+  async startDemo() {
+    this.s = { user: { email: '', full_name: 'מתמחה לדוגמה', role: 'resident', privacy_ack_at: new Date().toISOString(), cohort_id: 'demo', is_demo: true },
+      attempts: {}, answers: {}, review: {}, bookmarks: [], open: this.s.open || { session: {}, exam: {} }, overrides: [], askedDemo: this.s.askedDemo };
+    this._save();
+    const r = await this.getSessionReading(1);
+    for (const p of (r?.parts || []).slice(0, Math.ceil((r?.parts?.length || 0) * 0.7))) await this.setReadingPart(1, p.id, true);
+    const a = await this.startAttempt('session', 1);
+    const all = await this._all();
+    for (const [i, qid] of a.question_ids.slice(0, 14).entries()) {
+      const key = all[qid].correct;
+      const ch = Math.random() < 0.65 ? key : (key + 1 + Math.floor(Math.random() * 3)) % 4;
+      await this.answer(a.id, qid, ch, { index: i + 1 });
+      (this.s.events ||= []).push({ user_id: 'demo-user', kind: 'q', num: 1, part: qid, at: new Date(Date.now() - (40 - i) * 120000).toISOString(),
+        data: { att: 'session', mt: all[qid].mapTopic, diff: all[qid].difficulty, sec: 25 + Math.floor(Math.random() * 50), fb: 6, picks: [ch], choice: ch, ok: ch === key, key, fast: false } });
+    }
+    this._save();
+    await this.submit?.(a.id);
+  }
   async setPassword() {}
   onAuth() {}
   touch() {}
@@ -346,6 +365,10 @@ export class DemoBackend {
   async createCohort(name) { return { id: 'demo2', name }; }
   // הדגמה בלבד: חיפוש מילים פשוט, בלי מודל. מחזיר את הפסקאות המתאימות ביותר כציטוט.
   async ask({ question, num }) {
+    if (this.s.user?.is_demo) {
+      if (this.s.askedDemo) throw Object.assign(new Error('demo_limit'), { code: 'demo_limit' });
+      this.s.askedDemo = true; this._save();
+    }
     const q = terms(question);
     const sess = (await this.getSessions()).filter(s => s.accessible && (num == null || s.num === num));
     const hits = [];

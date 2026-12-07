@@ -28,7 +28,7 @@ export default async function adminView(ctx, r) {
   const cohort = async (c, id, all) => (await import('./cohort.js')).adminCohort(c, id, all);
   const body = await ({ people, cohort, track, usage, content, org }[tab] || people)(ctx, cid, cohorts);
   return {
-    active: ['usage', 'cohort'].includes(tab) ? 'admin/' + tab : 'admin', title: { usage: 'ניתוח שימוש', cohort: 'לוח המפגשים' }[tab] || 'ניהול', main: head + body.html,
+    active: tab === 'people' ? 'admin' : 'admin/' + tab, title: H1[tab] || 'ניהול', main: head + body.html,
     mount(root) {
       root.querySelector('[data-cohort]')?.addEventListener('change', e => { localStorage.setItem('stagea-cohort', e.target.value); ctx.refresh(); });
       body.mount?.(root);

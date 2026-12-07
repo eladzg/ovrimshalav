@@ -176,6 +176,7 @@ export function funnel(events, num, reading, residentIds) {
     read80: res.filter(u => cov[u].total && cov[u].done / cov[u].total >= 0.8).length,
     questions: res.filter(u => qCount(u) >= 10).length,
     slides: res.filter(u => ev.some(e => e.user_id === u && e.kind === 'slide')).length,
+    podcast: res.filter(u => ev.filter(e => e.user_id === u && e.kind === 'time' && e.data.area === 'podcast').reduce((a, e) => a + e.data.sec, 0) >= 120).length,
     discussion: res.filter(u => ev.some(e => e.user_id === u && e.kind === 'time' && e.data.area === 'discussion')).length,
     cov,
   };

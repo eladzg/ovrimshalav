@@ -5,7 +5,7 @@ import { markLearned, fmtShort } from './common.js';
 import { readingTab } from './reading.js';
 import { deckTab } from './deck.js';
 
-const TABS = [['prep', '1. הכנה בבית'], ['practice', '2. שאלות'], ['learn', '3. המפגש'], ['discussion', '4. מקרים לדיון'], ['lecturer', 'למרצה']];
+const TABS = [['prep', '1. הכנה בבית'], ['practice', '2. שאלות'], ['listen', '3. פודקאסט'], ['learn', '4. המפגש'], ['discussion', '5. מקרים לדיון'], ['lecturer', 'למרצה']];
 
 export default async function sessionView(ctx, r) {
   const num = Number(r.params[0]);
@@ -38,6 +38,7 @@ export default async function sessionView(ctx, r) {
   if (tab === 'prep') ({ body, mount } = await readingTab(ctx, s, r.params[2]));
   else if (tab === 'learn') ({ body, mount } = deckTab(ctx, s, content.learn, r.query.get('view')));
   else if (tab === 'practice') ({ body, mount } = await practiceTab(ctx, s));
+  else if (tab === 'listen') ({ body, mount } = await (await import('./podcast.js')).podcastTab(ctx, s));
   else if (tab === 'discussion') ({ body, mount } = discussionTab(content.discussion));
   else if (tab === 'lecturer' && staff) {
     ({ body, mount } = lecturerTab(await ctx.api.getSessionLecturer(num), s));

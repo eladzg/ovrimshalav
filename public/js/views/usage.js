@@ -190,8 +190,8 @@ async function overview({ events, res, names, sessions, readings }) {
         <td style="width:40%"><div class="progress"><span style="width:${Math.round((w.sec / 3600 / maxH) * 100)}%"></span></div></td></tr>`).join('')}
       </tbody></table></div></section>
     <section class="card stack"><h2>מה עשו לקראת כל מפגש</h2>
-      <div class="table-wrap"><table class="data"><thead><tr><th>מפגש</th><th>התחילו לקרוא</th><th>קראו 80% ומעלה</th><th>ענו על השאלות</th><th>עיינו בשקפים</th></tr></thead><tbody>
-      ${funnels.map(({ s, f }) => `<tr><td><a href="#/admin/usage?v=session&n=${s.num}">${s.num}. ${bidi(s.title)}</a></td>${[f.started, f.read80, f.questions, f.slides].map(n => `<td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="progress" style="width:70px"><span style="width:${Math.round(100 * n / f.residents)}%"></span></div><span class="small num">${n}/${f.residents}</span></div></td>`).join('')}</tr>`).join('')}
+      <div class="table-wrap"><table class="data"><thead><tr><th>מפגש</th><th>התחילו לקרוא</th><th>קראו 80% ומעלה</th><th>ענו על השאלות</th><th>שמעו את הפודקאסט</th><th>עיינו בשקפים</th></tr></thead><tbody>
+      ${funnels.map(({ s, f }) => `<tr><td><a href="#/admin/usage?v=session&n=${s.num}">${s.num}. ${bidi(s.title)}</a></td>${[f.started, f.read80, f.questions, f.podcast, f.slides].map(n => `<td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="progress" style="width:70px"><span style="width:${Math.round(100 * n / f.residents)}%"></span></div><span class="small num">${n}/${f.residents}</span></div></td>`).join('')}</tr>`).join('')}
       </tbody></table></div></section>
     <section class="card stack"><h2>מי צריך תשומת לב</h2>
       ${flags.length ? `<ul class="flag-list">${flags.map(x => `<li><a href="#/admin/usage?v=people&u=${encodeURIComponent(x.u)}"><strong>${esc(names[x.u] || '')}</strong></a><span class="small muted">${x.why.map(esc).join(' · ')}</span></li>`).join('')}</ul>` : '<p class="small muted">אין כרגע מתמחים עם דפוס חריג.</p>'}

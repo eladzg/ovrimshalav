@@ -42,7 +42,8 @@ export class SupabaseBackend {
   async startDemo() {
     const { error } = await this.sb.auth.signInAnonymously();
     if (error) throw normalize(error);
-    await this._rpc('start_demo');
+    try { await this._rpc('start_demo'); }
+    catch (e) { await this.sb.auth.signOut().catch(() => {}); throw e; }   // לא משאירים משתמש אנונימי חצי מוכן
   }
   // קישור הזמנה או איפוס שנשלח דרך #/welcome: מנצלים את הקוד החד-פעמי רק עכשיו, בלחיצה
   async verifyLink(token_hash, type) {

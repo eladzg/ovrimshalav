@@ -118,7 +118,9 @@ export default async function loginView(ctx, r) {
           if (await ctx.reloadSession()) ctx.go('');
         } catch (ex) {
           const el = root.querySelector('[data-demo-err]');
-          el.textContent = /anonymous/i.test(ex.message || '') ? 'ההתנסות עוד לא הופעלה. אפשר לנסות שוב מאוחר יותר.' : 'לא הצלחנו להיכנס להתנסות. כדאי לנסות שוב בעוד דקה.';
+          const m = String(ex.message || ex.code || '');
+          el.innerHTML = (/anonymous.*disabled|anonymous_provider_disabled/i.test(m) ? 'ההתנסות עוד לא הופעלה. אפשר לנסות שוב מאוחר יותר.'
+            : 'לא הצלחנו להיכנס להתנסות. כדאי לנסות שוב בעוד דקה.') + `<br><span class="xs ltr" dir="ltr">${m.replace(/[<>&]/g, '').slice(0, 160)}</span>`;
           el.classList.remove('hidden'); btn.disabled = false; btn.textContent = 'כניסה להתנסות';
         }
       };

@@ -252,7 +252,19 @@ export class DemoBackend {
         for (const [qid, x] of Object.entries(m)) if (x.choice != null) { sess[a.ref].answered.add(qid); if (x.is_correct) sess[a.ref].correct.add(qid); }
       }
     }
+    const days = {};
+    for (const [aid, m] of Object.entries(this.s.answers)) {
+      if (this.s.attempts[aid]?.mode !== 'practice') continue;
+      for (const x of Object.values(m)) if (x.choice != null && x.answered_at) { const d = new Date(x.answered_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }); days[d] = (days[d] || 0) + 1; }
+    }
+    const reading = [];
+    const man = await this._json('manifest.json');
+    for (const n of man?.sessions ?? []) {
+      const r = await this._json(`reading/session-${String(n).padStart(2, '0')}.json`);
+      if (r?.parts?.length) { const ids = new Set(r.parts.map(p => p.id)); reading.push({ num: n, total: r.parts.length, done: ((this.s.reading || {})[n] || []).filter(x => ids.has(x)).length }); }
+    }
     return {
+      reading, practice_days: Object.entries(days).map(([d, n]) => ({ d, n })),
       review_due: Object.values(this.s.review).filter(r => new Date(r.due_at).getTime() <= Date.now()).length,
       answered, correct,
       sessions: Object.values(sess).map(s => ({ num: s.num, answered: s.answered.size, correct: s.correct.size })),

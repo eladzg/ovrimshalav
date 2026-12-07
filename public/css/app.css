@@ -577,3 +577,17 @@ table.sched tr.is-block td { background: var(--bad-bg); }
 .auth .side .constellation.neural { top: 24px; left: 24px; width: calc(100% - 48px); max-width: none; aspect-ratio: auto; height: 58%; }
 .deck-title .constellation.neural { position: absolute; inset-inline-end: 0; top: 0; width: 220px; opacity: .7; }
 .present .constellation.neural { position: absolute; left: 4vw; top: 6vh; width: min(46vw, 640px); opacity: .9; }
+
+/* מחווני משימות */
+.tasks h3 { margin: 0; }
+.tasks-week { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.gauge { position: relative; display: flex; flex-direction: column; align-items: center; color: var(--blue); }
+.gauge svg { width: 100%; max-width: 84px; height: auto; display: block; }
+.gauge .g-val { margin-top: -18px; font-weight: 700; font-size: .95rem; color: var(--navy); }
+.gauge .g-lab { font-size: .72rem; color: var(--ink-3); margin-top: 2px; }
+.gauge.done { color: var(--ok); }
+.gauge.behind { color: var(--ver); }
+.gauge.idle .g-val { color: var(--ink-3); font-weight: 500; }
+.tbar { display: flex; flex-direction: column; gap: 4px; }
+.tbar.done .progress > span { background: var(--ok); }
+.tbar.behind .progress > span { background: var(--ver); }

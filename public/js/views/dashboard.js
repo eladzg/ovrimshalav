@@ -2,6 +2,7 @@
 import { esc, icon, constellation, heatmap, pct, initials, bidi } from '../ui.js';
 import { nextSession, topicName, fmtShort, learnedSet, dailyPlan, dailyDoneToday } from './common.js';
 import { sessionWhen, hasSchedule, wireCalendar } from './calendar.js';
+import { taskGauges } from './tasks.js';
 
 const SEEN = 'stagea-howto-seen';
 
@@ -99,8 +100,9 @@ export default async function dashboard(ctx) {
             stroke-dasharray="${(C * ringPct) / 100} ${C}" transform="rotate(-90 50 50)"/></svg>
         <span class="ini">${esc(initials(profile.full_name || profile.email))}</span>
       </div>
-      <p class="muted small">${done} מתוך 24 מפגשים מאחוריך</p>
+      <p class="muted small">${done} מתוך ${sessions.length} מפגשים מאחוריך</p>
     </div>
+    ${profile.role === 'resident' ? taskGauges(sessions, summary) : ''}
     <div class="stack">
       <h3>כדאי לחזק</h3>
       ${weak.length ? `<div class="list-box">${weak.map(w => `<div class="li"><div><div class="small" style="font-weight:500">${bidi(topicName(topics, w.map_topic))}</div>

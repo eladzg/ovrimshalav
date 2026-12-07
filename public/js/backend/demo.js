@@ -1,0 +1,338 @@
+// מצב הדגמה: עובד בלי שרת, שומר הכול בדפדפן בלבד.
+// מיועד לצפייה ולבדיקה לפני הקמת Supabase. במצב הזה התשובות נטענות לדפדפן, ולכן הוא לא מתאים לשימוש אמיתי.
+import { demoUsage, DEMO_PEOPLE } from './demo-usage.js';
+const KEY = 'stagea-demo-v1';
+const GAPS = [1, 3, 7, 14];
+const DAY = 86400000;
+const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+export class DemoBackend {
+  constructor(base = 'content/') {
+    this.base = base;
+    this.demo = true;
+    this.s = JSON.parse(localStorage.getItem(KEY) || 'null') || {
+      user: null, attempts: {}, answers: {}, review: {}, bookmarks: [], open: { session: {}, exam: {} }, overrides: [],
+    };
+  }
+  _save() { localStorage.setItem(KEY, JSON.stringify(this.s)); }
+  async _json(path) {
+    this._c ??= {};
+    if (!(path in this._c)) {
+      this._c[path] = fetch(this.base + path).then(r => (r.ok ? r.json() : null)).catch(() => null);
+    }
+    return this._c[path];
+  }
+  async _all() {
+    if (this._allQ) return this._allQ;
+    const man = await this._json('manifest.json');
+    const qs = [];
+    for (const f of man?.questions ?? []) (await this._json('questions/' + f))?.forEach(q => qs.push(q));
+    for (const f of man?.exams ?? []) (await this._json('exams/' + f))?.forEach(q => qs.push(q));
+    // נוסח הדגמה: שאלות המפגש הראשון, כדי לבדוק את מצב הבחינה מקצה לקצה
+    qs.filter(q => q.session === 1).forEach((q, i) => qs.push({ ...q, id: 'demo-' + q.id, session: undefined, exam: 0, ord: i }));
+    this._allQ = Object.fromEntries(qs.map(q => [q.id, q]));
+    return this._allQ;
+  }
+  _public(q) {
+    const { correct, explanation, distractorRationale, ...rest } = q;
+    return { id: q.id, session: q.session ?? null, exam: q.exam ?? null, ord: q.ord ?? 0, map_topic: q.mapTopic, difficulty: q.difficulty,
+      stem: q.stem, options: q.options, source: q.source, verify: !!q.verify };
+  }
+  _fb(q) {
+    return { question_id: q.id, correct_index: q.correct, explanation: q.explanation, distractor_rationale: q.distractorRationale || {},
+      source: q.source, map_topic: q.mapTopic, verify: !!q.verify };
+  }
+  get role() { return this.s.user?.role; }
+  set role(v) { /* נקבע בהתחברות */ }
+  get uid() { return 'demo-user'; }
+  set uid(v) { /* קבוע במצב הדגמה */ }
+
+  // ---------- התחברות ----------
+  async getSession() {
+    if (!this.s.user) return null;
+    return { user: { id: 'demo-user', email: this.s.user.email }, profile: { id: 'demo-user', ...this.s.user } };
+  }
+  async signIn(email, password, role = 'resident') {
+    if (!email) throw Object.assign(new Error('missing'), { code: 'invalid_credentials' });
+    this.s.user = { email, full_name: email.split('@')[0], role, privacy_ack_at: null, cohort_id: 'demo' };
+    this._save();
+  }
+  async signOut() { this.s.user = null; this._save(); }
+  async setPassword() {}
+  onAuth() {}
+  touch() {}
+  async ackPrivacy() { this.s.user.privacy_ack_at = new Date().toISOString(); this._save(); }
+  async mfaStatus() { return []; }
+  async mfaNeeded() { return false; }
+
+  // ---------- תוכן ----------
+  async getMapTopics() { return (await this._json('map.json')) ?? []; }
+  _staff() { return this.role === 'lecturer' || this.role === 'admin'; }
+  async getSessions() {
+    const sch = await this._json('schedule.json');
+    const man = await this._json('manifest.json');
+    const built = new Set(man?.sessions ?? []);
+    return (sch?.sessions ?? []).map(s => {
+      const is_open = this.s.open.session[s.num] ?? built.has(s.num);
+      const ov = this.s.overrides.some(o => o.kind === 'session' && o.ref === s.num);
+      return { ...s, is_open, accessible: this._staff() || is_open || ov, built: built.has(s.num) };
+    });
+  }
+  async getSessionContent(num) {
+    const sess = (await this.getSessions()).find(s => s.num === num);
+    if (!sess?.accessible) return null;
+    const c = await this._json(`sessions/session-${String(num).padStart(2, '0')}.json`);
+    return c ? { learn: c.learn, discussion: c.discussion } : null;
+  }
+  async getSessionReading(num) {
+    const sess = (await this.getSessions()).find(s => s.num === num);
+    if (!sess?.accessible) return null;
+    return await this._json(`reading/session-${String(num).padStart(2, '0')}.json`);
+  }
+  async getReadingProgress(num) { return new Set((this.s.reading ||= {})[num] || []); }
+  async setReadingPart(num, part, on) {
+    const r = (this.s.reading ||= {}); const set = new Set(r[num] || []);
+    on ? set.add(part) : set.delete(part); r[num] = [...set]; this._save();
+  }
+  async getSessionLecturer(num) {
+    if (!this._staff()) return null;
+    const c = await this._json(`sessions/session-${String(num).padStart(2, '0')}.json`);
+    return c?.lecturer ?? null;
+  }
+  async getExams() {
+    const sch = await this._json('schedule.json');
+    const list = [{ num: 0, title: 'מבחן לדוגמה (20 שאלות ממפגש 1)', opens_on: null, duration_min: 30, demo: true }, ...(sch?.exams ?? [])];
+    return list.map(e => {
+      const is_open = this.s.open.exam[e.num] ?? (e.num === 0);
+      return { ...e, is_open, accessible: this._staff() || is_open };
+    });
+  }
+  async getGlossary() { return (await this._json('glossary.json')) ?? []; }
+  async getQuestions(ids) {
+    const all = await this._all();
+    return Object.fromEntries(ids.filter(id => all[id]).map(id => [id, this._public(all[id])]));
+  }
+  async listQuestions() {
+    const all = await this._all();
+    const sessions = await this.getSessions();
+    const ok = new Set(sessions.filter(s => s.accessible).map(s => s.num));
+    const submittedExams = new Set(Object.values(this.s.attempts).filter(a => a.kind === 'exam' && a.submitted_at).map(a => a.ref));
+    return Object.values(all).filter(q => (q.session && ok.has(q.session)) || (q.exam != null && submittedExams.has(q.exam))).map(q => this._public(q));
+  }
+  async myWrongIds() {
+    const s = new Set();
+    for (const [aid, m] of Object.entries(this.s.answers)) {
+      const a = this.s.attempts[aid];
+      for (const [qid, x] of Object.entries(m)) if (x.is_correct === false && (a.mode === 'practice' || a.submitted_at)) s.add(qid);
+    }
+    return s;
+  }
+  async listBookmarks() { return new Set(this.s.bookmarks); }
+  async toggleBookmark(qid, on) {
+    this.s.bookmarks = this.s.bookmarks.filter(x => x !== qid);
+    if (on) this.s.bookmarks.push(qid);
+    this._save();
+  }
+
+  // ---------- מנוע המבחנים ----------
+  async startAttempt(kind, ref = null, opts = {}) {
+    const all = await this._all();
+    const shuffle = arr => arr.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    let ids = [], mode = 'practice', deadline = null, is_first = false;
+    if (kind === 'session') {
+      ids = Object.values(all).filter(q => q.session === ref).sort((a, b) => (a.ord ?? 0) - (b.ord ?? 0)).map(q => q.id);
+    } else if (kind === 'exam') {
+      const open = Object.values(this.s.attempts).find(a => a.kind === 'exam' && a.ref === ref && !a.submitted_at);
+      if (open) return open;
+      const ex = (await this.getExams()).find(e => e.num === ref);
+      if (!ex?.accessible) throw Object.assign(new Error('exam_locked'), { code: 'exam_locked' });
+      ids = Object.values(all).filter(q => q.exam === ref).sort((a, b) => a.ord - b.ord).map(q => q.id);
+      mode = 'exam'; deadline = new Date(Date.now() + ex.duration_min * 60000).toISOString();
+      is_first = !Object.values(this.s.attempts).some(a => a.kind === 'exam' && a.ref === ref && a.submitted_at);
+    } else if (kind === 'mixed') {
+      const pool = (await this.listQuestions()).filter(q => q.session && (!opts.topics || opts.topics.includes(q.map_topic)));
+      ids = shuffle(pool).slice(0, opts.count ?? 20).map(q => q.id);
+    } else if (kind === 'mistakes') {
+      const now = Date.now();
+      ids = Object.entries(this.s.review).filter(([, r]) => new Date(r.due_at).getTime() <= now)
+        .sort((a, b) => new Date(a[1].due_at) - new Date(b[1].due_at)).map(([q]) => q).slice(0, opts.count ?? 50);
+    } else if (kind === 'daily') {
+      const now = Date.now(), n = opts.count ?? 20;
+      ids = Object.entries(this.s.review).filter(([, r]) => new Date(r.due_at).getTime() <= now)
+        .sort((a, b) => new Date(a[1].due_at) - new Date(b[1].due_at)).map(([q]) => q).slice(0, n);
+      const recentOk = new Set();
+      for (const [aid, m] of Object.entries(this.s.answers)) for (const [qid, x] of Object.entries(m))
+        if (x.is_correct && now - new Date(this.s.attempts[aid].started_at).getTime() < 7 * 86400000) recentOk.add(qid);
+      const pool = (await this.listQuestions()).filter(q => q.session && (!opts.topics || opts.topics.includes(q.map_topic)) && !ids.includes(q.id) && !recentOk.has(q.id));
+      ids = ids.concat(shuffle(pool).slice(0, Math.max(0, n - ids.length)).map(q => q.id));
+    } else if (kind === 'bank') {
+      const allowed = new Set((await this.listQuestions()).map(q => q.id));
+      ids = (opts.ids ?? []).filter(id => allowed.has(id));
+    }
+    const a = { id: uid(), user_id: 'demo-user', kind, mode, ref, question_ids: ids, current_index: 0, is_first,
+      started_at: new Date().toISOString(), deadline, submitted_at: null, score: null, total: null };
+    this.s.attempts[a.id] = a; this.s.answers[a.id] = {}; this._save();
+    return a;
+  }
+  async getAttemptState(id) {
+    const a = this.s.attempts[id];
+    if (!a) throw Object.assign(new Error('not_found'), { code: 'not_found' });
+    const answers = Object.entries(this.s.answers[id] || {}).map(([qid, x]) => ({
+      question_id: qid, choice: x.choice, flagged: x.flagged, is_correct: a.mode === 'practice' || a.submitted_at ? x.is_correct : null }));
+    return { attempt: a, answers };
+  }
+  _review(qid, ok) {
+    const r = this.s.review[qid];
+    if (!ok) { this.s.review[qid] = { step: 0, due_at: new Date(Date.now() + DAY).toISOString() }; return; }
+    if (r && new Date(r.due_at).getTime() <= Date.now()) {
+      if (r.step >= 3) delete this.s.review[qid];
+      else this.s.review[qid] = { step: r.step + 1, due_at: new Date(Date.now() + GAPS[r.step + 1] * DAY).toISOString() };
+    }
+  }
+  async answer(attemptId, qid, choice, { flagged = null, index = null } = {}) {
+    const a = this.s.attempts[attemptId]; const all = await this._all();
+    if (!a || a.submitted_at || !a.question_ids.includes(qid)) throw Object.assign(new Error('not_allowed'), { code: 'not_allowed' });
+    if (index != null) a.current_index = index;
+    const m = this.s.answers[attemptId];
+    if (a.mode === 'exam') {
+      m[qid] = { ...(m[qid] || {}), choice: choice ?? m[qid]?.choice ?? null, flagged: flagged ?? m[qid]?.flagged ?? false, answered_at: new Date().toISOString() };
+      this._save(); return { saved: true };
+    }
+    const q = all[qid];
+    if (m[qid]?.choice != null) return { ...this._fb(q), choice: m[qid].choice, is_correct: m[qid].is_correct };
+    const ok = q.correct === choice;
+    m[qid] = { choice, is_correct: ok, flagged: !!flagged, answered_at: new Date().toISOString() };
+    this._review(qid, ok); this._save();
+    return { ...this._fb(q), choice, is_correct: ok };
+  }
+  async flag(attemptId, qid, flagged) {
+    const m = this.s.answers[attemptId]; m[qid] = { ...(m[qid] || { choice: null }), flagged }; this._save();
+  }
+  async submit(attemptId) {
+    const a = this.s.attempts[attemptId]; const all = await this._all(); const m = this.s.answers[attemptId];
+    if (!a.submitted_at) {
+      if (a.mode === 'exam') {
+        for (const qid of a.question_ids) {
+          const x = m[qid];
+          if (x && x.choice != null) { x.is_correct = all[qid].correct === x.choice; if (!x.is_correct) this._review(qid, false); }
+          else this._review(qid, false);
+        }
+      }
+      a.submitted_at = new Date().toISOString(); a.total = a.question_ids.length;
+      a.score = Object.values(m).filter(x => x.is_correct).length;
+      this._save();
+    }
+    return this.review(attemptId);
+  }
+  async review(attemptId) {
+    const a = this.s.attempts[attemptId]; const all = await this._all(); const m = this.s.answers[attemptId] || {};
+    const items = [];
+    for (const qid of a.question_ids) {
+      const x = m[qid];
+      if (a.submitted_at || (a.mode === 'practice' && x?.choice != null))
+        if (x?.choice != null || a.submitted_at) items.push({ ...this._fb(all[qid]), choice: x?.choice ?? null, is_correct: !!x?.is_correct, flagged: !!x?.flagged });
+    }
+    let topics = [];
+    if (a.submitted_at) {
+      const t = {};
+      for (const qid of a.question_ids) { const mt = all[qid].mapTopic; t[mt] ??= { map_topic: mt, total: 0, correct: 0 }; t[mt].total++; if (m[qid]?.is_correct) t[mt].correct++; }
+      topics = Object.values(t).sort((x, y) => x.map_topic - y.map_topic);
+    }
+    return { attempt: a, items, topics, passed: a.submitted_at && a.total ? a.score / a.total >= 0.65 : null };
+  }
+  async summary() {
+    let answered = 0, correct = 0; const sess = {};
+    for (const [aid, m] of Object.entries(this.s.answers)) {
+      const a = this.s.attempts[aid];
+      for (const x of Object.values(m)) {
+        if (a.mode === 'practice' && x.choice != null) { answered++; if (x.is_correct) correct++; }
+      }
+      if (a.kind === 'session') {
+        sess[a.ref] ??= { num: a.ref, answered: new Set(), correct: new Set() };
+        for (const [qid, x] of Object.entries(m)) if (x.choice != null) { sess[a.ref].answered.add(qid); if (x.is_correct) sess[a.ref].correct.add(qid); }
+      }
+    }
+    return {
+      review_due: Object.values(this.s.review).filter(r => new Date(r.due_at).getTime() <= Date.now()).length,
+      answered, correct,
+      sessions: Object.values(sess).map(s => ({ num: s.num, answered: s.answered.size, correct: s.correct.size })),
+      exams: Object.values(this.s.attempts).filter(a => a.kind === 'exam').map(a => ({ num: a.ref, score: a.score, total: a.total, is_first: a.is_first,
+        submitted_at: a.submitted_at, in_progress: !a.submitted_at, attempt_id: a.id })),
+    };
+  }
+  async topicStats() {
+    const all = await this._all(); const t = {};
+    for (const [aid, m] of Object.entries(this.s.answers)) {
+      const a = this.s.attempts[aid];
+      if (!(a.mode === 'practice' || a.submitted_at)) continue;
+      for (const [qid, x] of Object.entries(m)) {
+        if (x.choice == null) continue;
+        const mt = all[qid]?.mapTopic; if (!mt) continue;
+        t[mt] ??= { map_topic: mt, answered: 0, correct: 0 }; t[mt].answered++; if (x.is_correct) t[mt].correct++;
+      }
+    }
+    return Object.values(t);
+  }
+
+  // ---------- מדידת שימוש ----------
+  async logEvents(rows) {
+    const ev = (this.s.events ||= []);
+    rows.forEach(r => ev.push({ user_id: 'demo-user', ...r }));
+    if (ev.length > 6000) this.s.events = ev.slice(-6000);
+    this._save();
+  }
+  async _demoUsage() {
+    if (this._usage) return this._usage;
+    const man = await this._json('manifest.json');
+    const readings = {}, slidesBySession = {};
+    for (const n of man?.sessions ?? []) {
+      const pad = String(n).padStart(2, '0');
+      const r = await this._json(`reading/session-${pad}.json`); if (r) readings[n] = r;
+      const c = await this._json(`sessions/session-${pad}.json`);
+      if (c) slidesBySession[n] = c.learn.sections.flatMap(x => [x.title, x.title]);
+    }
+    const qs = Object.values(await this._all()).filter(q => q.session);
+    return (this._usage = demoUsage({ readings, questions: qs, slidesBySession }));
+  }
+  async getEvents({ num = null, kinds = null, user = null, since = null } = {}) {
+    const own = this.s.events || [];
+    const all = this._staff() ? (await this._demoUsage()).concat(own) : own;
+    return all.filter(e => (num == null || e.num === num) && (!kinds || kinds.includes(e.kind)) && (!user || e.user_id === user) && (!since || e.at >= since));
+  }
+
+  // ---------- מרצה ומנהל (נתוני הדגמה) ----------
+  async setOpen(kind, ref, open) { this.s.open[kind][ref] = open; this._save(); }
+  async setOverride(userId, kind, ref, on) {
+    this.s.overrides = this.s.overrides.filter(o => !(o.user === userId && o.kind === kind && o.ref === ref));
+    if (on) this.s.overrides.push({ user: userId, kind, ref }); this._save();
+  }
+  async cohorts() { return [{ id: 'demo', name: 'מחזור הדגמה 2027' }]; }
+  async cohortOverview() {
+    const people = DEMO_PEOPLE.map(([n, e, last, acc], i) => ({ id: 'p' + i, full_name: n, email: e, disabled: false, invited_at: new Date(Date.now() - 20 * DAY).toISOString(),
+      activated_at: last == null ? null : new Date(Date.now() - 18 * DAY).toISOString(),
+      last_seen_at: last == null ? null : new Date(Date.now() - last * DAY).toISOString(),
+      answered: acc ? 40 + i * 7 : 0, correct: acc ? Math.round((40 + i * 7) * acc / 100) : 0,
+      last_practice: last == null || !acc ? null : new Date(Date.now() - last * DAY).toISOString(), exams: [], overrides: [] }));
+    return people;
+  }
+  async cohortTopicStats() {
+    const map = await this.getMapTopics();
+    return map.slice(0, 12).map((t, i) => ({ map_topic: t.num, answered: 30 + i * 3, correct: Math.round((30 + i * 3) * (0.48 + (i % 5) * 0.09)) }));
+  }
+  async cohortTopWrong() {
+    const all = Object.values(await this._all()).filter(q => q.session === 1).slice(0, 5);
+    return all.map((q, i) => ({ question_id: q.id, stem: q.stem, map_topic: q.mapTopic, session: 1, exam: null, answered: 5, wrong: 4 - (i % 3) }));
+  }
+  async createCohort(name) { return { id: 'demo2', name }; }
+  async lecturers() { return [{ id: 'demo-user', full_name: this.s.user?.full_name, email: this.s.user?.email, role: this.role }]; }
+  async cohortLecturers() { return [{ cohort_id: 'demo', lecturer_id: 'demo-user' }]; }
+  async assignLecturer() {}
+  async manage(action, payload) {
+    const link = () => `${location.origin}${location.pathname}#demo-link-${uid()}`;
+    const exp = new Date(Date.now() + DAY).toISOString();
+    if (action === 'invite') return { email: payload.email, user_id: uid(), link: link(), expires_at: exp, full_name: payload.full_name };
+    if (action === 'invite_bulk') return { results: payload.rows.map(r => ({ ...r, user_id: uid(), link: link(), expires_at: exp })) };
+    if (action === 'reset_link') return { link: link(), expires_at: exp };
+    return { ok: true };
+  }
+}

@@ -1,0 +1,102 @@
+import { esc, constellation, toast } from '../ui.js';
+
+const ERR = {
+  'Invalid login credentials': 'הדואר או הסיסמה שגויים.',
+  invalid_credentials: 'הדואר או הסיסמה שגויים.',
+  'Email not confirmed': 'החשבון עוד לא הופעל. יש לפתוח את קישור ההזמנה שהתקבל מהמרצה.',
+  'User is banned': 'הגישה לחשבון הושבתה. אפשר לפנות למרצה.',
+};
+const msg = e => ERR[e.message] || ERR[e.code] || e.message;
+
+export default async function loginView(ctx, r) {
+  const mode = r.name;
+  const side = `<div class="side">${constellation(3)}
+    <h1>${esc(ctx.cfg.programName || "שלב א'")}</h1>
+    <p>תוכנית ההכנה לבחינת שלב א' 2027: 24 מפגשים, תרגול בסגנון הבחינה ומבחני הדמיה.</p></div>`;
+
+  if (mode === 'forgot') {
+    return { bare: true, title: 'שכחתי סיסמה', main: `<div class="auth">${side}<div class="form"><div class="stack" style="width:min(380px,100%)">
+      <h2>שכחת סיסמה?</h2><p>אפשר לבקש מהמרצה קישור איפוס. הקישור חד-פעמי, ודרכו קובעים סיסמה חדשה.</p>
+      <a class="btn ghost" href="#/login" style="align-self:flex-start">חזרה להתחברות</a></div></div></div>` };
+  }
+
+  if (mode === 'set-password') {
+    const s = await ctx.api.getSession();
+    if (!s && !ctx.api.demo) {
+      return { bare: true, main: `<div class="auth">${side}<div class="form"><div class="stack" style="width:min(380px,100%)">
+        <h2>הקישור לא תקף</h2><p>ייתכן שכבר השתמשת בו, או שפג תוקפו. אפשר לבקש מהמרצה קישור חדש.</p>
+        <a class="btn ghost" href="#/login" style="align-self:flex-start">להתחברות</a></div></div></div>` };
+    }
+    return {
+      bare: true, title: 'קביעת סיסמה',
+      main: `<div class="auth">${side}<div class="form"><form data-form novalidate>
+        <h2>קביעת סיסמה</h2><p class="small muted">${esc(s?.user?.email || '')}</p>
+        <div class="field"><label for="p1">סיסמה חדשה</label><input id="p1" class="input" type="password" autocomplete="new-password" minlength="10" required></div>
+        <div class="field"><label for="p2">שוב, לאימות</label><input id="p2" class="input" type="password" autocomplete="new-password" required></div>
+        <p class="xs muted">לפחות 10 תווים. מומלץ משפט קצר שקל לזכור.</p>
+        <div class="alert bad hidden" data-err></div>
+        <button class="btn">שמירה וכניסה</button></form></div></div>`,
+      mount(root) {
+        root.querySelector('[data-form]').addEventListener('submit', async e => {
+          e.preventDefault();
+          const p1 = root.querySelector('#p1').value, p2 = root.querySelector('#p2').value, err = root.querySelector('[data-err]');
+          err.classList.add('hidden');
+          if (p1.length < 10) { err.textContent = 'הסיסמה קצרה מדי (לפחות 10 תווים).'; return err.classList.remove('hidden'); }
+          if (p1 !== p2) { err.textContent = 'שתי הסיסמאות לא זהות.'; return err.classList.remove('hidden'); }
+          try { await ctx.api.setPassword(p1); toast('הסיסמה נשמרה'); await ctx.reloadSession(); ctx.go(''); }
+          catch (ex) { err.textContent = msg(ex); err.classList.remove('hidden'); }
+        });
+      },
+    };
+  }
+
+  const expired = r.query.get('expired');
+  const mfa = r.query.get('mfa');
+  if (mfa) {
+    const factors = await ctx.api.mfaStatus();
+    return {
+      bare: true, title: 'אימות דו-שלבי',
+      main: `<div class="auth">${side}<div class="form"><form data-form>
+        <h2>אימות דו-שלבי</h2><p class="small">הקלידו את הקוד בן 6 הספרות מאפליקציית האימות.</p>
+        <div class="field"><label for="code">קוד</label><input id="code" class="input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>
+        <div class="alert bad hidden" data-err></div><button class="btn">אישור</button></form></div></div>`,
+      mount(root) {
+        root.querySelector('[data-form]').addEventListener('submit', async e => {
+          e.preventDefault();
+          try { await ctx.api.mfaVerify(factors[0].id, root.querySelector('#code').value.trim()); await ctx.reloadSession(); ctx.go(''); }
+          catch (ex) { const el = root.querySelector('[data-err]'); el.textContent = 'הקוד שגוי או שפג תוקפו.'; el.classList.remove('hidden'); }
+        });
+      },
+    };
+  }
+
+  const demo = ctx.api.demo;
+  return {
+    bare: true, title: 'התחברות',
+    main: `<div class="auth">${side}<div class="form"><form data-form>
+      <h2>התחברות</h2>
+      ${expired ? '<div class="alert bad">הקישור פג תוקף או שכבר נעשה בו שימוש. אפשר לבקש מהמרצה קישור חדש.</div>' : ''}
+      ${demo ? '<div class="alert">מצב הדגמה: אין חיבור לשרת. כל כתובת וסיסמה יתקבלו, והנתונים נשמרים רק בדפדפן הזה.</div>' : ''}
+      <div class="field"><label for="em">דואר אלקטרוני</label><input id="em" class="input ltr" type="email" autocomplete="username" required dir="ltr"></div>
+      <div class="field"><label for="pw">סיסמה</label><input id="pw" class="input" type="password" autocomplete="current-password" ${demo ? '' : 'required'}></div>
+      ${demo ? `<div class="field"><label for="role">להיכנס בתור</label><select id="role" class="input"><option value="resident">מתמחה</option><option value="lecturer">מרצה</option><option value="admin">מנהל</option></select></div>` : ''}
+      <div class="alert bad hidden" data-err></div>
+      <button class="btn">כניסה</button>
+      <a href="#/forgot" class="small">שכחתי סיסמה</a></form></div></div>`,
+    mount(root) {
+      root.querySelector('#em').focus();
+      root.querySelector('[data-form]').addEventListener('submit', async e => {
+        e.preventDefault();
+        const btn = e.target.querySelector('button'); btn.disabled = true;
+        try {
+          await ctx.api.signIn(root.querySelector('#em').value, root.querySelector('#pw').value, root.querySelector('#role')?.value);
+          if (await ctx.api.mfaNeeded?.()) return ctx.go('login?mfa=1');
+          const ok = await ctx.reloadSession();
+          if (ok) ctx.go(''); else btn.disabled = false;
+        } catch (ex) {
+          const el = root.querySelector('[data-err]'); el.textContent = msg(ex); el.classList.remove('hidden'); btn.disabled = false;
+        }
+      });
+    },
+  };
+}

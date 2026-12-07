@@ -1,0 +1,206 @@
+// חיבור ל-Supabase: התחברות, תוכן, מנוע המבחנים וניהול.
+// כל בדיקת תשובה נעשית בשרת (פונקציות RPC); התשובות הנכונות לא מגיעות לדפדפן מראש.
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+export class SupabaseBackend {
+  constructor({ supabaseUrl, supabaseAnonKey }) {
+    this.url = supabaseUrl.replace(/\/$/, '');
+    this.sb = createClient(this.url, supabaseAnonKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' },
+    });
+    this.demo = false;
+    this.cache = {};
+    this.key = supabaseAnonKey;
+    this.sb.auth.onAuthStateChange((_e, sess) => { this._token = sess?.access_token || null; });
+  }
+  async _rpc(fn, args = {}) {
+    const { data, error } = await this.sb.rpc(fn, args);
+    if (error) throw normalize(error);
+    return data;
+  }
+  async _sel(q) {
+    const { data, error } = await q;
+    if (error) throw normalize(error);
+    return data;
+  }
+
+  // ---------- התחברות ----------
+  async getSession() {
+    const { data } = await this.sb.auth.getSession();
+    const user = data.session?.user;
+    if (!user) return null;
+    const { data: profile } = await this.sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
+    if (!profile || profile.disabled) return { user, profile: null, disabled: !!profile?.disabled };
+    return { user, profile };
+  }
+  async signIn(email, password) {
+    const { error } = await this.sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+    if (error) throw normalize(error);
+  }
+  async signOut() { await this.sb.auth.signOut(); this.cache = {}; }
+  async setPassword(password) {
+    const { error } = await this.sb.auth.updateUser({ password });
+    if (error) throw normalize(error);
+    await this._rpc('mark_activated');
+  }
+  onAuth(cb) { this.sb.auth.onAuthStateChange((event) => cb(event)); }
+  touch() { return this._rpc('touch').catch(() => {}); }
+  loadContent(p) { return this._rpc('admin_load_content', { p }); }
+
+  // ---------- מדידת שימוש ----------
+  // נשלח ישירות ל-REST כדי שאפשר יהיה לשלוח גם ברגע סגירת הדף (keepalive)
+  async logEvents(rows, { keepalive = false } = {}) {
+    const token = this._token || (await this.sb.auth.getSession()).data.session?.access_token;
+    if (!token) throw new Error('no_session');
+    const r = await fetch(`${this.url}/rest/v1/events`, {
+      method: 'POST', keepalive,
+      headers: { apikey: this.key, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify(rows),
+    });
+    if (!r.ok) throw new Error('events_' + r.status);
+  }
+  async getEvents({ num = null, kinds = null, user = null, since = null } = {}) {
+    const out = [];
+    for (let from = 0; ; from += 1000) {
+      let q = this.sb.from('events').select('user_id,kind,num,part,data,at').order('id').range(from, from + 999);
+      if (num != null) q = q.eq('num', num);
+      if (kinds) q = q.in('kind', kinds);
+      if (user) q = q.eq('user_id', user);
+      if (since) q = q.gte('at', since);
+      const rows = await this._sel(q);
+      out.push(...rows);
+      if (rows.length < 1000 || out.length >= 80000) break;
+    }
+    return out;
+  }
+  ackPrivacy() { return this._rpc('ack_privacy'); }
+  async mfaStatus() {
+    const { data } = await this.sb.auth.mfa.listFactors();
+    return data?.totp?.filter(f => f.status === 'verified') ?? [];
+  }
+  async mfaEnroll() {
+    const { data, error } = await this.sb.auth.mfa.enroll({ factorType: 'totp' });
+    if (error) throw normalize(error);
+    return data; // { id, totp: { qr_code, secret } }
+  }
+  async mfaVerify(factorId, code) {
+    const { data: ch, error: e1 } = await this.sb.auth.mfa.challenge({ factorId });
+    if (e1) throw normalize(e1);
+    const { error } = await this.sb.auth.mfa.verify({ factorId, challengeId: ch.id, code });
+    if (error) throw normalize(error);
+  }
+  async mfaNeeded() {
+    const { data } = await this.sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    return data && data.nextLevel === 'aal2' && data.currentLevel !== 'aal2';
+  }
+
+  // ---------- תוכן ----------
+  async getMapTopics() { return this.cache.map ??= await this._sel(this.sb.from('map_topics').select('*').order('num')); }
+  async getSessions() {
+    const [rows, overrides] = await Promise.all([
+      this._sel(this.sb.from('sessions').select('*').order('num')),
+      this._sel(this.sb.from('access_overrides').select('*').eq('kind', 'session')).catch(() => []),
+    ]);
+    const staff = this.role === 'admin' || this.role === 'lecturer';
+    const mine = new Set(overrides.filter(o => o.user_id === this.uid).map(o => o.ref));
+    return rows.map(r => ({ ...r, accessible: staff || r.is_open || mine.has(r.num) }));
+  }
+  async getSessionContent(num) {
+    const row = await this._sel(this.sb.from('session_content').select('learn, discussion').eq('num', num).maybeSingle());
+    return row;
+  }
+  async getSessionReading(num) {
+    const row = await this._sel(this.sb.from('session_content').select('reading').eq('num', num).maybeSingle());
+    return row?.reading?.parts?.length ? row.reading : null;
+  }
+  async getReadingProgress(num) {
+    const rows = await this._sel(this.sb.from('reading_progress').select('part').eq('num', num).eq('user_id', this.uid));
+    return new Set(rows.map(r => r.part));
+  }
+  async setReadingPart(num, part, on) {
+    if (on) await this._sel(this.sb.from('reading_progress').upsert({ user_id: this.uid, num, part }, { onConflict: 'user_id,num,part', ignoreDuplicates: true }));
+    else await this._sel(this.sb.from('reading_progress').delete().eq('user_id', this.uid).eq('num', num).eq('part', part));
+  }
+  async getSessionLecturer(num) {
+    const row = await this._sel(this.sb.from('session_lecturer').select('lecturer').eq('num', num).maybeSingle());
+    return row?.lecturer ?? null;
+  }
+  async getExams() {
+    const [rows, overrides] = await Promise.all([
+      this._sel(this.sb.from('exams').select('*').order('num')),
+      this._sel(this.sb.from('access_overrides').select('*').eq('kind', 'exam')).catch(() => []),
+    ]);
+    const staff = this.role === 'admin' || this.role === 'lecturer';
+    const mine = new Set(overrides.filter(o => o.user_id === this.uid).map(o => o.ref));
+    return rows.map(r => ({ ...r, accessible: staff || r.is_open || mine.has(r.num) }));
+  }
+  async getGlossary() { return this.cache.glossary ??= await this._sel(this.sb.from('glossary').select('*').order('term_he')); }
+  async getQuestions(ids) {
+    if (!ids.length) return {};
+    const out = {};
+    for (let i = 0; i < ids.length; i += 150) {
+      const rows = await this._sel(this.sb.from('questions')
+        .select('id, session, exam, ord, map_topic, difficulty, stem, options, source, verify').in('id', ids.slice(i, i + 150)));
+      rows.forEach(r => out[r.id] = r);
+    }
+    return out;
+  }
+  async listQuestions() {
+    return this._sel(this.sb.from('questions').select('id, session, exam, ord, map_topic, difficulty, stem, options, source, verify')
+      .order('session').order('ord'));
+  }
+  async myWrongIds() {
+    const rows = await this._sel(this.sb.from('answers').select('question_id, attempts!inner(user_id)')
+      .eq('is_correct', false).eq('attempts.user_id', this.uid));
+    return new Set(rows.map(r => r.question_id));
+  }
+  async listBookmarks() { return new Set((await this._sel(this.sb.from('bookmarks').select('question_id'))).map(r => r.question_id)); }
+  async toggleBookmark(qid, on) {
+    if (on) await this._sel(this.sb.from('bookmarks').insert({ user_id: this.uid, question_id: qid }));
+    else await this._sel(this.sb.from('bookmarks').delete().eq('question_id', qid).eq('user_id', this.uid));
+  }
+
+  // ---------- מנוע המבחנים ----------
+  startAttempt(kind, ref = null, opts = {}) {
+    return this._rpc('start_attempt', { p_kind: kind, p_ref: ref, p_count: opts.count ?? 20, p_topics: opts.topics ?? null, p_question_ids: opts.ids ?? null });
+  }
+  getAttemptState(id) { return this._rpc('get_attempt_state', { p_attempt: id }); }
+  answer(attemptId, qid, choice, { flagged = null, index = null } = {}) {
+    return this._rpc('answer_question', { p_attempt: attemptId, p_qid: qid, p_choice: choice, p_flagged: flagged, p_index: index });
+  }
+  flag(attemptId, qid, flagged) { return this._rpc('flag_question', { p_attempt: attemptId, p_qid: qid, p_flagged: flagged }); }
+  submit(attemptId) { return this._rpc('submit_attempt', { p_attempt: attemptId }); }
+  review(attemptId) { return this._rpc('get_attempt_review', { p_attempt: attemptId }); }
+  summary() { return this._rpc('my_summary'); }
+  topicStats() { return this._rpc('my_topic_stats'); }
+
+  // ---------- מרצה ומנהל ----------
+  setOpen(kind, ref, open) { return this._rpc('set_open', { p_kind: kind, p_ref: ref, p_open: open }); }
+  setOverride(userId, kind, ref, on) { return this._rpc('set_override', { p_user: userId, p_kind: kind, p_ref: ref, p_on: on }); }
+  async cohorts() { return this._sel(this.sb.from('cohorts').select('*').order('created_at')); }
+  cohortOverview(cid) { return this._rpc('cohort_overview', { p_cohort: cid }); }
+  cohortTopicStats(cid) { return this._rpc('cohort_topic_stats', { p_cohort: cid }); }
+  cohortTopWrong(cid, limit = 20) { return this._rpc('cohort_top_wrong', { p_cohort: cid, p_limit: limit }); }
+  async createCohort(name) { return this._sel(this.sb.from('cohorts').insert({ name }).select().single()); }
+  async lecturers() { return this._sel(this.sb.from('profiles').select('id, full_name, email, role, disabled').in('role', ['lecturer', 'admin'])); }
+  async cohortLecturers() { return this._sel(this.sb.from('cohort_lecturers').select('*')); }
+  async assignLecturer(cohortId, lecturerId, on) {
+    if (on) return this._sel(this.sb.from('cohort_lecturers').insert({ cohort_id: cohortId, lecturer_id: lecturerId }));
+    return this._sel(this.sb.from('cohort_lecturers').delete().eq('cohort_id', cohortId).eq('lecturer_id', lecturerId));
+  }
+  async manage(action, payload = {}) {
+    const { data, error } = await this.sb.functions.invoke('manage-users', { body: { action, ...payload } });
+    if (error) {
+      let detail = null;
+      try { detail = await error.context?.json?.(); } catch { /* ignore */ }
+      throw Object.assign(new Error(detail?.error || error.message), { code: detail?.error, detail });
+    }
+    return data;
+  }
+}
+
+function normalize(e) {
+  const err = new Error(e.message || 'error');
+  err.code = e.code || e.message;
+  return err;
+}

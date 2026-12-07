@@ -1,0 +1,113 @@
+// מסך הבית: "מה לעשות היום" קודם, ההתקדמות אחר כך
+import { esc, icon, constellation, heatmap, pct, initials, bidi } from '../ui.js';
+import { nextSession, topicName, fmtShort, learnedSet, dailyPlan, dailyDoneToday } from './common.js';
+
+const SEEN = 'stagea-howto-seen';
+
+export default async function dashboard(ctx) {
+  const { api, profile, topics } = ctx;
+  const sessions = ctx.sessions = await api.getSessions();
+  const [summary, stats, exams] = await Promise.all([api.summary(), api.topicStats(), api.getExams()]);
+  const today = new Date().toISOString().slice(0, 10);
+  const next = nextSession(sessions);
+  const learned = learnedSet();
+  const done = sessions.filter(s => s.date < today).length;
+  const acc = pct(summary.correct, summary.answered);
+  const examDate = ctx.cfg.examDate;
+  const daysLeft = examDate ? Math.max(0, Math.ceil((new Date(examDate) - new Date()) / 86400000)) : null;
+
+  // רשימת המשימות להיום, לפי סדר חשיבות
+  const tasks = [];
+  const plan = dailyPlan({ sessions, topics, summary, stats });
+  if (plan && !dailyDoneToday()) tasks.push({ ic: 'review', text: `חזרה יומית: ${plan.minutes} דקות`, sub: `${plan.due ? `${plan.due} שאלות שטעית בהן, ואחריהן ` : ''}שאלות מהנושאים של השבוע. ${plan.reason}`, href: '#/practice', btn: 'להתחיל' });
+  if (next.accessible && !learned.has(next.num)) tasks.push({ ic: 'glossary', text: `קריאה בבית לקראת מפגש ${next.num}`, sub: `עד יום שלישי ${fmtShort(next.date)} · אפשר בכמה ישיבות`, href: `#/session/${next.num}/prep`, btn: 'לקריאה' });
+  // השאלות של מפגש פתוח מחכות מרגע שהחומר נפתח: עונים עליהן אחרי הקריאה ולפני המפגש
+  const openSessions = sessions.filter(s => s.accessible && s.map_topics.length && (s.date <= today || learned.has(s.num)));
+  for (const s of openSessions.slice().reverse()) {
+    const st = summary.sessions.find(x => x.num === s.num);
+    if (!st || st.answered < 20) { tasks.push({ ic: 'play', text: `20 השאלות של מפגש ${s.num}`, sub: st ? `ענית על ${st.answered} מתוך 20` : bidi(s.title), href: `#/session/${s.num}/practice`, btn: st ? 'להמשיך' : 'להתחיל' }); break; }
+  }
+  const openExam = exams.find(e => !e.demo && e.accessible && !summary.exams.some(x => x.num === e.num && x.submitted_at));
+  if (openExam) tasks.push({ ic: 'exam', text: `${openExam.title.replace('נוסח', 'מבחן הדמיה')} פתוח`, sub: '150 שאלות · 3 שעות', href: '#/exams', btn: 'לפרטים' });
+
+  const howto = localStorage.getItem(SEEN) ? '' : `
+    <section class="card stack" data-howto style="border:2px solid var(--ice-2)">
+      <h2>איך עובדים עם האתר</h2>
+      <ol class="stack" style="margin:0;padding-inline-start:22px;gap:8px">
+        <li><strong>לפני כל מפגש</strong> קוראים בבית את פרק ההכנה. הוא ארוך, ואפשר לקרוא אותו בכמה ישיבות: האתר זוכר איפה עצרתם.</li>
+        <li><strong>אחרי הקריאה ולפני המפגש</strong> עונים על 20 שאלות בסגנון הבחינה. אחרי כל תשובה מופיע הסבר, ומה שלא ברור מגיע איתכם למפגש.</li>
+        <li><strong>במפגש</strong> עוברים יחד על התמצית בתצוגת שקפים שאפשר להגדיל למסך מלא, ודנים במקרים.</li>
+        <li><strong>כל יום</strong> חזרה של רבע שעה עד חצי שעה: קודם השאלות שטעיתם בהן, ואחר כך שאלות מהנושאים של השבוע. האורך נקבע לפי העומס: נושא כבד בבחינה, כמו ADHD או פסיכופרמקולוגיה, מקבל חצי שעה.</li>
+      </ol>
+      <p class="small muted">מאפריל נפתחים מבחני הדמיה מלאים, 150 שאלות כל אחד.</p>
+      <button class="btn secondary" data-howto-ok style="align-self:flex-start">הבנתי</button>
+    </section>`;
+
+  const weak = stats.filter(s => s.answered >= 3).map(s => ({ ...s, rate: pct(s.correct, s.answered) }))
+    .sort((a, b) => a.rate - b.rate).slice(0, 4);
+  const ringPct = Math.round((done / 24) * 100);
+  const C = 2 * Math.PI * 47;
+
+  const main = `
+    <h1 style="font-size:clamp(1.5rem,1.2rem + 1vw,2rem)">${greet()}${profile.full_name ? ', ' + esc(profile.full_name) : ''}</h1>
+    ${howto}
+    <section class="card stack" aria-labelledby="today-h">
+      <h2 id="today-h">מה לעשות היום</h2>
+      ${tasks.length ? `<div class="list-box" style="border:0;padding:0">${tasks.map(t => `
+        <div class="li" style="gap:14px">
+          <span class="stat" style="box-shadow:none;padding:0;background:none;flex:1;min-width:0"><span class="ico">${icon(t.ic)}</span>
+            <span><span style="font-weight:600;display:block">${t.text}</span><span class="small muted">${t.sub}</span></span></span>
+          <a class="btn" href="${t.href}" style="flex:none">${t.btn}</a>
+        </div>`).join('')}</div>`
+        : `<p>הכול מעודכן. אם יש לך כמה דקות, אפשר לתרגל חופשי.</p><a class="btn secondary" href="#/practice" style="align-self:flex-start">לתרגול</a>`}
+    </section>
+
+    <section class="banner" style="--accent:${esc(next.accent)};min-height:140px" aria-labelledby="next-h">
+      ${constellation(next.num)}
+      <div class="meta">המפגש הבא · יום שלישי ${fmtShort(next.date)}</div>
+      <h2 id="next-h" style="font-size:clamp(1.3rem,1rem + 1.2vw,1.9rem)">${bidi(next.title)}</h2>
+      ${next.accessible ? `<a class="btn" href="#/session/${next.num}">לחומר של המפגש</a>` : '<span class="meta">החומר ייפתח לקראת המפגש</span>'}
+    </section>
+
+    <section class="card stack" aria-labelledby="prog-h">
+      <h2 id="prog-h">ההתקדמות שלך</h2>
+      <div class="stats">
+        <div class="stat" style="box-shadow:none;background:var(--bg)"><div><div class="l">מפגשים שעברו</div><div class="v num">${done} מתוך 24</div></div></div>
+        <div class="stat" style="box-shadow:none;background:var(--bg)"><div><div class="l">שאלות שענית</div><div class="v num">${summary.answered}</div></div></div>
+        <div class="stat" style="box-shadow:none;background:var(--bg)"><div><div class="l">${daysLeft == null ? 'תשובות נכונות' : 'ימים לבחינה'}</div><div class="v num">${daysLeft == null ? (acc == null ? '—' : acc + '%') : daysLeft}</div></div></div>
+      </div>
+      <details class="fold"><summary><span class="small">איפה אתם עומדים בכל אחד מ-45 הנושאים של הבחינה?</span></summary>
+        <div class="body"><p class="small muted">כל משבצת היא נושא בבחינה. כחול כהה: יש שליטה. כתום: כדאי לחזק. לחיצה על משבצת פותחת את השאלות של הנושא.</p>
+        ${heatmap(topics, stats, { onPick: n => ctx.go('bank?topic=' + n) })}</div></details>
+    </section>`;
+
+  const aside = `
+    <div class="stack" style="align-items:center;text-align:center">
+      <div class="avatar" role="img" aria-label="${done} מתוך 24 מפגשים מאחוריך">
+        <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" fill="none" stroke="var(--ice)" stroke-width="6"/>
+          <circle cx="50" cy="50" r="47" fill="none" stroke="var(--blue)" stroke-width="6" stroke-linecap="round"
+            stroke-dasharray="${(C * ringPct) / 100} ${C}" transform="rotate(-90 50 50)"/></svg>
+        <span class="ini">${esc(initials(profile.full_name || profile.email))}</span>
+      </div>
+      <p class="muted small">${done} מתוך 24 מפגשים מאחוריך</p>
+    </div>
+    <div class="stack">
+      <h3>כדאי לחזק</h3>
+      ${weak.length ? `<div class="list-box">${weak.map(w => `<div class="li"><div><div class="small" style="font-weight:500">${bidi(topicName(topics, w.map_topic))}</div>
+        <div class="xs muted num">${w.rate}% תשובות נכונות</div></div><a class="btn sm" href="#/bank?topic=${w.map_topic}">לתרגל</a></div>`).join('')}</div>`
+        : '<p class="muted small">אחרי כמה שאלות ראשונות יופיעו כאן הנושאים שכדאי לחזק.</p>'}
+    </div>`;
+
+  return {
+    main, aside, active: '', title: 'בית',
+    mount(root) {
+      root.querySelector('[data-howto-ok]')?.addEventListener('click', () => {
+        localStorage.setItem(SEEN, '1'); root.querySelector('[data-howto]').remove();
+      });
+    },
+  };
+}
+function greet() {
+  const h = new Date().getHours();
+  return h < 12 ? 'בוקר טוב' : h < 17 ? 'צהריים טובים' : 'ערב טוב';
+}

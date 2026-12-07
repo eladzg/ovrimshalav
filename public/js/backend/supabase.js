@@ -103,8 +103,21 @@ export class SupabaseBackend {
     ]);
     const staff = this.role === 'admin' || this.role === 'lecturer';
     const mine = new Set(overrides.filter(o => o.user_id === this.uid).map(o => o.ref));
-    return rows.map(r => ({ ...r, accessible: staff || r.is_open || mine.has(r.num) }));
+    const sched = await this._schedule(this._cohortForSchedule());
+    return rows.map(r => ({ ...r, ...sched[r.num], accessible: staff || r.is_open || mine.has(r.num) }));
   }
+  // לוח המפגשים של המחזור: התאריך של המחזור גובר על התאריך הכללי של התוכנית
+  _cohortForSchedule() { return this.role === 'resident' ? this.cohortId : localStorage.getItem('stagea-cohort'); }
+  async _schedule(cid) {
+    if (!cid) return {};
+    const rows = await this._sel(this.sb.from('cohort_schedule').select('*').eq('cohort_id', cid)).catch(() => []);
+    return Object.fromEntries(rows.map(x => [x.num, { date: x.day, start_time: x.start_time.slice(0, 5), end_time: x.end_time.slice(0, 5), location: x.location, note: x.note }]));
+  }
+  async getCohort(cid) {
+    return this._sel(this.sb.from('cohorts').select('id, name, meet_weekday, meet_start, meet_end, meet_location, cal_token').eq('id', cid).maybeSingle());
+  }
+  async getCohortSchedule(cid) { return this._schedule(cid); }
+  saveCohortSchedule(cid, settings, rows) { return this._rpc('save_cohort_schedule', { p_cohort: cid, p_settings: settings, p_rows: rows }); }
   async getSessionContent(num) {
     const row = await this._sel(this.sb.from('session_content').select('learn, discussion').eq('num', num).maybeSingle());
     return row;

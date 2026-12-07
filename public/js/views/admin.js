@@ -2,7 +2,7 @@
 import { esc, bidi, rich, icon, toast, modal, confirmBox, copyText, fmtDate, fmtDateTime, relDays, pct, heatmap, download } from '../ui.js';
 import { topicName, fmtShort } from './common.js';
 
-const TABS = [['people', 'מתמחים'], ['track', 'מי צריך עזרה'], ['usage', 'ניתוח שימוש'], ['content', 'פתיחת חומר'], ['org', 'מחזורים ומרצים']];
+const TABS = [['people', 'מתמחים'], ['cohort', 'לוח המפגשים'], ['track', 'מי צריך עזרה'], ['usage', 'ניתוח שימוש'], ['content', 'פתיחת חומר'], ['org', 'מחזורים ומרצים']];
 
 export default async function adminView(ctx, r) {
   if (!ctx.isStaff()) { ctx.go(''); return null; }
@@ -23,9 +23,10 @@ export default async function adminView(ctx, r) {
     return { active: 'admin', title: 'ניהול', main: head + `<div class="card empty">אין עדיין מחזורים. ${isAdmin ? '<a href="#/admin/org">ליצירת מחזור</a>' : 'השיוך למחזור נעשה על ידי אחראי התוכנית.'}</div>` };
   }
   const usage = async (c, id) => (await import('./usage.js')).adminUsage(c, id, r);
-  const body = await ({ people, track, usage, content, org }[tab] || people)(ctx, cid, cohorts);
+  const cohort = async (c, id, all) => (await import('./cohort.js')).adminCohort(c, id, all);
+  const body = await ({ people, cohort, track, usage, content, org }[tab] || people)(ctx, cid, cohorts);
   return {
-    active: tab === 'usage' ? 'admin/usage' : 'admin', title: tab === 'usage' ? 'ניתוח שימוש' : 'ניהול', main: head + body.html,
+    active: ['usage', 'cohort'].includes(tab) ? 'admin/' + tab : 'admin', title: { usage: 'ניתוח שימוש', cohort: 'לוח המפגשים' }[tab] || 'ניהול', main: head + body.html,
     mount(root) {
       root.querySelector('[data-cohort]')?.addEventListener('change', e => { localStorage.setItem('stagea-cohort', e.target.value); ctx.refresh(); });
       body.mount?.(root);

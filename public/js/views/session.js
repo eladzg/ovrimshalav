@@ -1,3 +1,4 @@
+import { sessionWhen } from './calendar.js';
 import { esc, bidi, rich, icon, constellation, toast, pct, LETTERS } from '../ui.js';
 import { renderBlocks, wireBlocks } from './blocks.js';
 import { markLearned, fmtShort } from './common.js';
@@ -18,7 +19,7 @@ export default async function sessionView(ctx, r) {
   const head = `
     <section class="banner" style="--accent:${esc(s.accent)};min-height:130px">
       <span class="accent-bar"></span>${constellation(num)}
-      <div class="meta">מפגש ${num} · יום שלישי ${fmtShort(s.date)}</div>
+      <div class="meta">מפגש ${num} · ${sessionWhen(s)}</div>
       <h1>${bidi(s.title)}</h1>
     </section>
     <nav class="tabs" aria-label="שלבי המפגש">${tabs.map(([k, l]) =>

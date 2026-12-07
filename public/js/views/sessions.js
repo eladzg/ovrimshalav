@@ -1,5 +1,14 @@
 import { esc, bidi, icon } from '../ui.js';
 import { sessionStatus, fmtShort, nextSession } from './common.js';
+import { sessionWhen, hasSchedule, wireCalendar } from './calendar.js';
+import { DAYS, weekdayOf } from '../schedule.js';
+
+// "בימי חמישי" כשכל המפגשים באותו יום בשבוע (חוץ מהזזות בודדות בגלל חג)
+function days(sessions) {
+  const c = {}; sessions.forEach(s => s.date && (c[weekdayOf(s.date)] = (c[weekdayOf(s.date)] || 0) + 1));
+  const [d, n] = Object.entries(c).sort((a, b) => b[1] - a[1])[0] || [];
+  return n >= sessions.length * 0.7 ? ` בימי ${DAYS[d]}` : '';
+}
 
 export default async function sessionsView(ctx) {
   const sessions = ctx.sessions = await ctx.api.getSessions();
@@ -13,7 +22,7 @@ export default async function sessionsView(ctx) {
       <span class="num" style="font-family:var(--sans);font-weight:700;font-size:2rem;color:var(--blue);min-width:44px;text-align:center">${s.num}</span>
       <span style="flex:1;min-width:0" class="stack">
         <span style="font-weight:600;gap:4px">${bidi(s.title)}</span>
-        <span class="small muted">יום שלישי ${fmtShort(s.date)}</span>
+        <span class="small muted">${sessionWhen(s)}${s.location ? ` · ${esc(s.location)}` : ""}</span>
       </span>
       <span class="row" style="flex:none;gap:6px">
         ${isNext ? '<span class="chip">המפגש הבא</span>' : ''}
@@ -24,8 +33,11 @@ export default async function sessionsView(ctx) {
   }).join('');
   return {
     active: 'sessions', title: 'המפגשים',
-    main: `<div class="section-head"><h1>המפגשים</h1><span class="muted small">24 מפגשים בימי שלישי</span></div>
-      <p class="muted small">אין מפגש בפורים (23/03/27) ובחול המועד פסח (27/04/27).</p>
+    main: `<div class="section-head"><h1>המפגשים</h1>
+        <div class="row" style="gap:10px"><span class="muted small">${sessions.length} מפגשים${days(sessions)}</span>
+        ${hasSchedule(ctx) ? `<button class="btn secondary" data-cal>${icon('sessions', 16)} הוספה ליומן</button>` : ''}</div></div>
+      ${hasSchedule(ctx) ? '' : '<p class="muted small">המועדים כאן הם לוח ברירת המחדל של התוכנית. הלוח של המחזור יופיע אחרי שייקבע.</p>'}
       <div class="stack">${rows}</div>`,
+    mount(root) { wireCalendar(root, ctx); },
   };
 }

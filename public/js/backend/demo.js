@@ -75,7 +75,7 @@ export class DemoBackend {
     return (sch?.sessions ?? []).map(s => {
       const is_open = this.s.open.session[s.num] ?? built.has(s.num);
       const ov = this.s.overrides.some(o => o.kind === 'session' && o.ref === s.num);
-      return { ...s, is_open, accessible: this._staff() || is_open || ov, built: built.has(s.num) };
+      return { ...s, ...(this.s.schedule?.[s.num] || {}), is_open, accessible: this._staff() || is_open || ov, built: built.has(s.num) };
     });
   }
   async getSessionContent(num) {
@@ -307,6 +307,13 @@ export class DemoBackend {
     if (on) this.s.overrides.push({ user: userId, kind, ref }); this._save();
   }
   async cohorts() { return [{ id: 'demo', name: 'מחזור הדגמה 2027' }]; }
+  async getCohort() { return { id: 'demo', name: 'מחזור הדגמה 2027', cal_token: null, ...(this.s.cohortMeet || {}) }; }
+  async getCohortSchedule() { return this.s.schedule || {}; }
+  async saveCohortSchedule(cid, st, rows) {
+    this.s.cohortMeet = { meet_weekday: st.weekday, meet_start: st.start, meet_end: st.end, meet_location: st.location };
+    this.s.schedule = Object.fromEntries(rows.map(r => [r.num, { date: r.day, start_time: r.start, end_time: r.end, location: r.location, note: r.note || '' }]));
+    this._save(); return rows.length;
+  }
   async cohortOverview() {
     const people = DEMO_PEOPLE.map(([n, e, last, acc], i) => ({ id: 'p' + i, full_name: n, email: e, disabled: false, invited_at: new Date(Date.now() - 20 * DAY).toISOString(),
       activated_at: last == null ? null : new Date(Date.now() - 18 * DAY).toISOString(),

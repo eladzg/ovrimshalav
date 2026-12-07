@@ -74,11 +74,11 @@ const NAV = [
 
 function navHtml(active, due) {
   const item = ([path, ic, label]) => {
-    const cur = active === path || (path && active.startsWith(path + '/') && active !== 'admin/usage') || (path === 'practice' && active === 'bank') ? ' aria-current="page"' : '';
+    const cur = active === path || (path && active.startsWith(path + '/') && !['admin/usage', 'admin/cohort'].includes(active)) || (path === 'practice' && active === 'bank') ? ' aria-current="page"' : '';
     const count = path === 'practice' && due ? `<span class="count num" title="שאלות לחזרה היום">${due}</span>` : '';
     return `<a class="item" href="#/${path}"${cur} title="${esc(label)}">${icon(ic)}<span class="txt">${esc(label)}</span>${count}</a>`;
   };
-  const staff = ctx.isStaff() ? `<div class="nav-group"><div class="label">למרצים</div>${item(['admin', 'admin', 'ניהול המתמחים'])}${item(['admin/usage', 'chart', 'ניתוח שימוש'])}</div>` : '';
+  const staff = ctx.isStaff() ? `<div class="nav-group"><div class="label">למרצים</div>${item(['admin', 'admin', 'ניהול המתמחים'])}${item(['admin/cohort', 'sessions', 'לוח המפגשים'])}${item(['admin/usage', 'chart', 'ניתוח שימוש'])}</div>` : '';
   return `<nav class="nav" aria-label="ניווט ראשי">
     <a class="brand" href="#/"><span class="brand-mark" aria-hidden="true">א</span><span class="brand-name">שלב א'<small>פסיכיאטריה של הילד והמתבגר</small></span></a>
     <div class="nav-group">${NAV.map(item).join('')}${!ctx.isStaff() && cfg.showMyInsights !== false ? item(['me', 'chart', 'ההתקדמות שלי']) : ''}</div>
@@ -179,7 +179,7 @@ async function loadSession() {
   }
   if (await api.mfaNeeded?.()) { ctx.go('login?mfa=1'); return false; }
   ctx.session = s; ctx.profile = s.profile; ctx.role = s.profile.role;
-  api.role = ctx.role; api.uid = s.user.id;
+  api.role = ctx.role; api.uid = s.user.id; api.cohortId = s.profile.cohort_id;
   [ctx.topics, ctx.sessions] = await Promise.all([api.getMapTopics(), api.getSessions()]);
   api.touch();
   if (!ctx.isStaff()) initAnalytics(api);

@@ -1,6 +1,7 @@
 // מסך הבית: "מה עושים היום?" קודם, ההתקדמות אחר כך
 import { esc, icon, constellation, heatmap, pct, initials, bidi } from '../ui.js';
 import { nextSession, topicName, fmtShort, learnedSet, dailyPlan, dailyDoneToday } from './common.js';
+import { sessionWhen, hasSchedule, wireCalendar } from './calendar.js';
 
 const SEEN = 'stagea-howto-seen';
 
@@ -28,7 +29,7 @@ export default async function dashboard(ctx) {
   const tasks = [];
   const plan = dailyPlan({ sessions, topics, summary, stats });
   if (plan && !dailyDoneToday()) tasks.push({ ic: 'review', text: `חזרה יומית: ${plan.minutes} דקות`, sub: `${plan.due ? `${plan.due} שאלות שטעית בהן, ואחריהן ` : ''}שאלות מהנושאים של השבוע. ${plan.reason}`, href: '#/practice', btn: 'להתחיל' });
-  if (next.accessible && !learned.has(next.num)) tasks.push({ ic: 'glossary', text: `קריאה בבית לקראת מפגש ${next.num}`, sub: `עד יום שלישי ${fmtShort(next.date)} · אפשר בכמה ישיבות`, href: `#/session/${next.num}/prep`, btn: 'לקריאה' });
+  if (next.accessible && !learned.has(next.num)) tasks.push({ ic: 'glossary', text: `קריאה בבית לקראת מפגש ${next.num}`, sub: `עד ${sessionWhen(next)} · אפשר בכמה ישיבות`, href: `#/session/${next.num}/prep`, btn: 'לקריאה' });
   // השאלות של מפגש פתוח מחכות מרגע שהחומר נפתח: עונים עליהן אחרי הקריאה ולפני המפגש
   const openSessions = sessions.filter(s => s.accessible && s.map_topics.length && (s.date <= today || learned.has(s.num)));
   for (const s of openSessions.slice().reverse()) {
@@ -72,9 +73,10 @@ export default async function dashboard(ctx) {
 
     <section class="banner" style="--accent:${esc(next.accent)};min-height:140px" aria-labelledby="next-h">
       ${constellation(next.num)}
-      <div class="meta">המפגש הבא · יום שלישי ${fmtShort(next.date)}</div>
+      <div class="meta">המפגש הבא · ${sessionWhen(next)}${next.location ? ` · ${esc(next.location)}` : ''}</div>
       <h2 id="next-h" style="font-size:clamp(1.3rem,1rem + 1.2vw,1.9rem)">${bidi(next.title)}</h2>
-      ${next.accessible ? `<a class="btn" href="#/session/${next.num}">לחומר של המפגש</a>` : '<span class="meta">החומר ייפתח לקראת המפגש</span>'}
+      <div class="row" style="gap:10px">${next.accessible ? `<a class="btn" href="#/session/${next.num}">לחומר של המפגש</a>` : '<span class="meta">החומר ייפתח לקראת המפגש</span>'}
+        ${hasSchedule(ctx) ? `<button class="btn on-dark" data-cal>${icon('sessions', 16)} כל המפגשים ביומן</button>` : ''}</div>
     </section>
 
     <section class="card stack" aria-labelledby="prog-h">
@@ -109,6 +111,7 @@ export default async function dashboard(ctx) {
   return {
     main, aside, active: '', title: 'בית',
     mount(root) {
+      wireCalendar(root, ctx);
       root.querySelector('[data-howto-ok]')?.addEventListener('click', () => {
         localStorage.setItem(SEEN, '1'); root.querySelector('[data-howto]').remove();
       });

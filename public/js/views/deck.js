@@ -1,4 +1,5 @@
 // "המפגש": חומר המפגש כמצגת עם שקפים, מעבר בחיצים ומסך מלא. יש גם תצוגה של דף אחד רציף.
+import { sessionWhen } from './calendar.js';
 import { esc, bidi, rich, icon, constellation } from '../ui.js';
 import { renderBlocks, wireBlocks } from './blocks.js';
 import { markLearned, fmtShort } from './common.js';
@@ -48,7 +49,7 @@ export function deckTab(ctx, s, learn, view) {
 
   const slideHtml = x => {
     if (x.kind === 'title') return `<div class="deck-title">${constellation(s.num)}
-        <div class="meta">מפגש ${s.num} · יום שלישי ${fmtShort(s.date)}</div>
+        <div class="meta">מפגש ${s.num} · ${sessionWhen(s)}</div>
         <h1>${bidi(s.title)}</h1>
         <ol class="agenda">${sections.map(z => `<li>${bidi(z.title)}</li>`).join('')}</ol></div>`;
     if (x.kind === 'recall') return `<h2>לפני שמתחילים: 3 שאלות לחימום</h2>

@@ -1,4 +1,4 @@
-// מסך הבית: "מה לעשות היום" קודם, ההתקדמות אחר כך
+// מסך הבית: "מה עושים היום?" קודם, ההתקדמות אחר כך
 import { esc, icon, constellation, heatmap, pct, initials, bidi } from '../ui.js';
 import { nextSession, topicName, fmtShort, learnedSet, dailyPlan, dailyDoneToday } from './common.js';
 
@@ -60,7 +60,7 @@ export default async function dashboard(ctx) {
     <h1 style="font-size:clamp(1.5rem,1.2rem + 1vw,2rem)">${greet()}${profile.full_name ? ', ' + esc(profile.full_name) : ''}</h1>
     ${howto}
     <section class="card stack" aria-labelledby="today-h">
-      <h2 id="today-h">מה לעשות היום</h2>
+      <h2 id="today-h">מה עושים היום?</h2>
       ${tasks.length ? `<div class="list-box" style="border:0;padding:0">${tasks.map(t => `
         <div class="li" style="gap:14px">
           <span class="stat" style="box-shadow:none;padding:0;background:none;flex:1;min-width:0"><span class="ico">${icon(t.ic)}</span>

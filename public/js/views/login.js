@@ -105,7 +105,7 @@ export default async function loginView(ctx, r) {
       <button class="btn">כניסה</button>
       <a href="#/forgot" class="small">שכחתי סיסמה</a></form>
       <div class="demo-entry">
-        <p class="small">רוצים להתרשם? אפשר להיכנס כמתמחה לדוגמה, בלי הרשמה.</p>
+        <p class="small">רוצים להתרשם? אפשר להיכנס כמתמחה לדוגמה, ללא הרשמה.</p>
         <button type="button" class="btn secondary" data-demo>כניסה להתנסות</button>
         <div class="alert bad hidden" data-demo-err></div>
       </div></div></div>`,

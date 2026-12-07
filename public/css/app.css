@@ -602,3 +602,10 @@ table.sched tr.is-block td { background: var(--bad-bg); }
 .pod-play:hover { background: var(--blue-mid); }
 .pod-play:focus-visible { outline: 3px solid var(--blue-soft); outline-offset: 3px; }
 .pod-speed { border: 0; cursor: pointer; font: inherit; }
+.trow { display: flex; flex-direction: column; gap: 3px; }
+.glowbar { height: 22px; margin: 0 -4px; }
+.glowbar canvas { display: block; }
+.t-val { font-weight: 600; }
+.t-val.done { color: var(--ok); }
+.t-val.behind { color: var(--ver); }
+.t-val.idle { color: var(--ink-3); font-weight: 400; }

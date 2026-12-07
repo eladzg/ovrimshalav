@@ -63,11 +63,11 @@ export function demoUsage({ readings, questions, slidesBySession }) {
 
     if (acc) for (const q of questions) {
       if (q.session === 2 && dil < 0.5) continue;
-      if (R() > dil + 0.2) continue;
+      const flawed = q.id === questions.filter(x => x.session === 1)[6]?.id;   // שאלה "פגומה" להדגמת בדיקת המפתח. כולם עונים עליה, כדי שיהיה מדגם
+      if (R() > dil + 0.2 && !flawed) continue;
       const at = dayAt(q.session === 1 ? 6 : 14);
       const b = { easy: -1.1, medium: 0, hard: 1.1 }[q.difficulty] ?? 0;
-      const flawed = q.id === questions.filter(x => x.session === 1)[6]?.id;   // שאלה "פגומה" להדגמת בדיקת המפתח
-      const pc = flawed ? 1 / (1 + Math.exp(-(-theta * 1.2 - 0.3))) : 1 / (1 + Math.exp(-(theta * 1.3 - b)));
+      const pc = flawed ? 1 / (1 + Math.exp(-(-theta * 2.2 - 0.2))) : 1 / (1 + Math.exp(-(theta * 1.3 - b)));
       const ok = R() < pc;
       const wrong = [0, 1, 2, 3].filter(i => i !== q.correct);
       const order = [...wrong].sort((x, y) => hash(q.id + x) - hash(q.id + y));

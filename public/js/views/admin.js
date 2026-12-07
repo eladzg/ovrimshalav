@@ -19,7 +19,7 @@ export default async function adminView(ctx, r) {
     ${api.demo ? '<div class="alert">מצב הדגמה: הנתונים כאן לדוגמה, והקישורים שנוצרים אינם אמיתיים.</div>' : ''}
     <nav class="tabs" aria-label="ניהול">${tabs.map(([k, l]) => `<a href="#/admin/${k}" ${k === tab ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
 
-  if (!cid && tab !== 'org') {
+  if (!cid && tab !== 'org' && tab !== 'content') {
     return { active: 'admin', title: 'ניהול', main: head + `<div class="card empty">אין עדיין מחזורים. ${isAdmin ? '<a href="#/admin/org">ליצירת מחזור</a>' : 'השיוך למחזור נעשה על ידי אחראי התוכנית.'}</div>` };
   }
   const usage = async (c, id) => (await import('./usage.js')).adminUsage(c, id, r);

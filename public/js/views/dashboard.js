@@ -7,6 +7,14 @@ const SEEN = 'stagea-howto-seen';
 export default async function dashboard(ctx) {
   const { api, profile, topics } = ctx;
   const sessions = ctx.sessions = await api.getSessions();
+  // אתר חדש שעוד לא נטען אליו תוכן
+  if (!sessions.length) return {
+    active: '', title: 'בית',
+    main: `<h1>שלום${profile.full_name ? ', ' + esc(profile.full_name.split(' ')[0]) : ''}</h1>
+      <section class="card stack"><h2>עוד לא נטען תוכן לאתר</h2>
+      ${profile.role === 'admin' ? `<p>השלב הבא הוא להעלות את הקובץ <span class="ltr">content-bundle.json</span>. אחר כך פותחים את המפגש הראשון באותו מסך.</p>
+        <p><a class="btn" href="#/admin/content">לטעינת התוכן ${icon('play', 16)}</a></p>` : '<p>החומרים יופיעו כאן אחרי שהמנהל יטען אותם.</p>'}</section>`,
+  };
   const [summary, stats, exams] = await Promise.all([api.summary(), api.topicStats(), api.getExams()]);
   const today = new Date().toISOString().slice(0, 10);
   const next = nextSession(sessions);

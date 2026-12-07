@@ -610,3 +610,5 @@ table.sched tr.is-block td { background: var(--bad-bg); }
 .t-val.behind { color: var(--ver); }
 .t-val.idle { color: var(--ink-3); font-weight: 400; }
 @media (max-width: 760px) { .auth .side .constellation.neural { opacity: .5; } }
+/* הטקסט תמיד מעל האיור החי */
+.auth .side > :not(.constellation), .deck-title > :not(.constellation), .present .screen > :not(.constellation) { position: relative; z-index: 1; }

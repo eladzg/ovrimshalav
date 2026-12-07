@@ -122,6 +122,18 @@ class Brain {
     this.kick();
   }
 
+  // אזורים שבהם יש טקסט מעל האיור: המלבנים של שורות הטקסט עצמן (לא של כל הקופסה), ושל כפתורים
+  textRects() {
+    const box = this.el.parentElement; if (!box) return [];
+    const cr = this.cv.getBoundingClientRect(), out = [];
+    const add = r => { if (r.width && r.height && r.right > cr.left && r.left < cr.right && r.bottom > cr.top && r.top < cr.bottom) out.push([r.left - cr.left, r.top - cr.top, r.width, r.height]); };
+    const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, { acceptNode: n => (n.textContent.trim() && !this.el.contains(n) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
+    const range = document.createRange();
+    for (let n; (n = walk.nextNode());) { range.selectNodeContents(n); for (const r of range.getClientRects()) add(r); }
+    box.querySelectorAll('.btn, button, input').forEach(b => { if (!this.el.contains(b)) add(b.getBoundingClientRect()); });
+    return out;
+  }
+
   kick() {
     if (this.raf || !this.w) return;
     let prev = null;
@@ -129,6 +141,7 @@ class Brain {
       this.raf = null;
       const t = (now - this.t0) / 1000, dt = prev == null ? 0 : Math.min(0.05, t - prev); prev = t;
       if (!this.still) this.step(t, dt);
+      if (!this.masks || t - (this.maskAt || 0) > 0.5) { this.masks = this.textRects(); this.maskAt = t; }
       this.draw(t);
       if (!this.still && this.visible && !document.hidden && document.body.contains(this.el)) this.raf = requestAnimationFrame(loop);
     };
@@ -206,6 +219,17 @@ class Brain {
         g.addColorStop(0, rgba([255, 220, 170], 0.95 * n.v)); g.addColorStop(0.35, rgba(ORANGE, 0.6 * n.v)); g.addColorStop(1, rgba(ORANGE, 0));
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 3 + n.v * 7, 0, 6.283); ctx.fill();
       }
+    }
+    // איפה שיש טקסט מעל: מחלישים את האיור לחצי שקוף, עם שוליים רכים
+    if (this.masks?.length) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = 'rgba(0,0,0,0.62)';
+      if ('filter' in ctx) ctx.filter = 'blur(6px)';
+      ctx.beginPath();
+      for (const [x, y, w2, h2] of this.masks) ctx.rect(x - 6, y - 4, w2 + 12, h2 + 8);
+      ctx.fill();
+      ctx.restore();
     }
   }
 }

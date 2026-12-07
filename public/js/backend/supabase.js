@@ -195,7 +195,7 @@ export class SupabaseBackend {
   cohortTopicStats(cid) { return this._rpc('cohort_topic_stats', { p_cohort: cid }); }
   cohortTopWrong(cid, limit = 20) { return this._rpc('cohort_top_wrong', { p_cohort: cid, p_limit: limit }); }
   async createCohort(name) { return this._sel(this.sb.from('cohorts').insert({ name }).select().single()); }
-  async lecturers() { return this._sel(this.sb.from('profiles').select('id, full_name, email, role, disabled').in('role', ['lecturer', 'admin'])); }
+  async lecturers() { return this._sel(this.sb.from('profiles').select('id, full_name, email, role, disabled, activated_at').in('role', ['lecturer', 'admin'])); }
   async cohortLecturers() { return this._sel(this.sb.from('cohort_lecturers').select('*')); }
   async assignLecturer(cohortId, lecturerId, on) {
     if (on) return this._sel(this.sb.from('cohort_lecturers').insert({ cohort_id: cohortId, lecturer_id: lecturerId }));

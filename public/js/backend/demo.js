@@ -343,7 +343,7 @@ export class DemoBackend {
     return all.map((q, i) => ({ question_id: q.id, stem: q.stem, map_topic: q.mapTopic, session: 1, exam: null, answered: 5, wrong: 4 - (i % 3) }));
   }
   async createCohort(name) { return { id: 'demo2', name }; }
-  async lecturers() { return [{ id: 'demo-user', full_name: this.s.user?.full_name, email: this.s.user?.email, role: this.role }]; }
+  async lecturers() { return [{ id: 'demo-user', full_name: this.s.user?.full_name, email: this.s.user?.email, role: this.role, activated_at: new Date().toISOString() }, { id: 'demo-lec2', full_name: 'ד"ר מרצה לדוגמה', email: 'lecturer2@example.com', role: 'lecturer', activated_at: null }]; }
   async cohortLecturers() { return [{ cohort_id: 'demo', lecturer_id: 'demo-user' }]; }
   async assignLecturer() {}
   async manage(action, payload) {

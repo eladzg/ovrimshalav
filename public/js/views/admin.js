@@ -7,14 +7,16 @@ const TABS = [['people', 'מתמחים'], ['cohort', 'לוח המפגשים'], [
 export default async function adminView(ctx, r) {
   if (!ctx.isStaff()) { ctx.go(''); return null; }
   const { api } = ctx;
-  const tab = r.params[0] || 'people';
+  const tab0 = r.params[0] || 'people';
+  const tab = tab0 === 'org' && ctx.role !== 'admin' ? 'people' : tab0;   // מחזורים ומרצים: מנהל בלבד
   const cohorts = await api.cohorts();
   const cid = r.query.get('c') || localStorage.getItem('stagea-cohort') || cohorts[0]?.id;
   if (cid) localStorage.setItem('stagea-cohort', cid);
   const isAdmin = ctx.role === 'admin';
   const tabs = TABS.filter(([k]) => k !== 'org' || isAdmin);
 
-  const head = `<div class="section-head"><h1>ניהול המתמחים</h1>
+  const H1 = { people: 'ניהול המתמחים', cohort: 'לוח המפגשים', track: 'מי צריך עזרה', usage: 'ניתוח שימוש', content: 'פתיחת חומר', org: 'מחזורים ומרצים' };
+  const head = `<div class="section-head"><h1>${H1[tab] || 'ניהול המתמחים'}</h1>
       ${cohorts.length > 1 ? `<label class="row small">מחזור <select class="input" style="width:auto" data-cohort>${cohorts.map(c => `<option value="${c.id}" ${c.id === cid ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>` : cohorts[0] ? `<span class="chip">${esc(cohorts[0].name)}</span>` : ''}</div>
     ${api.demo ? '<div class="alert">מצב הדגמה: הנתונים כאן לדוגמה, והקישורים שנוצרים אינם אמיתיים.</div>' : ''}
     <nav class="tabs" aria-label="ניהול">${tabs.map(([k, l]) => `<a href="#/admin/${k}" ${k === tab ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
@@ -304,7 +306,10 @@ async function org(ctx, cid, cohorts) {
           <div class="field"><label for="le">דואר אלקטרוני</label><input id="le" name="email" class="input ltr" dir="ltr" type="email" required></div>
           <div class="field"><label for="lr">תפקיד</label><select id="lr" name="role" class="input"><option value="lecturer">מרצה</option><option value="admin">מנהל</option></select></div>
           <button class="btn">יצירת חשבון וקישור</button></form>
-        <div class="list-box">${lects.map(l => `<div class="li"><span>${esc(l.full_name)} <span class="xs muted ltr">${esc(l.email)}</span></span><span class="chip">${l.role === 'admin' ? 'מנהל' : 'מרצה'}</span></div>`).join('')}</div>
+        <div class="list-box">${lects.map(l => `<div class="li"><span>${esc(l.full_name)} <span class="xs muted ltr">${esc(l.email)}</span>
+            ${l.activated_at ? '' : '<span class="chip gray">עוד לא נכנס</span>'}</span>
+          <span class="row" style="gap:8px;flex-wrap:nowrap"><span class="chip">${l.role === 'admin' ? 'מנהל' : 'מרצה'}</span>
+            ${l.id !== ctx.api.uid ? `<button class="btn sm secondary" data-llink="${l.id}">${l.activated_at ? 'קישור לסיסמה חדשה' : 'שליחת הזמנה מחדש'}</button>` : ''}</span></div>`).join('')}</div>
       </section>`,
     mount(root) {
       root.querySelector('[data-cohort-new]').addEventListener('submit', async e => {
@@ -312,6 +317,14 @@ async function org(ctx, cid, cohorts) {
       });
       root.querySelectorAll('[data-cl]').forEach(c => c.onchange = async () => {
         try { await ctx.api.assignLecturer(c.dataset.cl, c.dataset.l, c.checked); toast('עודכן'); } catch (e) { toast(e.message); c.checked = !c.checked; }
+      });
+      root.querySelectorAll('[data-llink]').forEach(b => b.onclick = async () => {
+        const l = lects.find(x => x.id === b.dataset.llink); b.disabled = true;
+        try {
+          const res = await ctx.api.manage('reset_link', { user_id: l.id });
+          l.activated_at ? linkModal('קישור לסיסמה חדשה', l.full_name, res, true) : linkModal('הזמנה מחדש', l.full_name, res);
+        } catch (err) { toast('לא הצלחתי להפיק קישור: ' + (err.code || err.message)); }
+        finally { b.disabled = false; }
       });
       root.querySelector('[data-lect]').addEventListener('submit', async e => {
         e.preventDefault(); const fd = Object.fromEntries(new FormData(e.target));

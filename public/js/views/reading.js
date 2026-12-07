@@ -6,7 +6,7 @@ import { trackReading } from '../analytics.js';
 
 const hours = m => m < 60 ? `${m} דקות` : (m % 60 < 8 ? `כ-${Math.round(m / 60)} שעות` : `כ-${Math.floor(m / 60)} שעות ו-${m % 60} דקות`);
 
-export async function readingTab(ctx, s, partId) {
+export async function readingTab(ctx, s, partId, focusB = null) {
   const reading = await ctx.api.getSessionReading(s.num).catch(() => null);
   if (!reading?.parts?.length) {
     return { body: `<div class="card empty">${icon('book', 28)}<p>פרק הקריאה למפגש הזה עוד בהכנה. בינתיים אפשר לעבור על <a href="#/session/${s.num}/learn">החומר של המפגש</a>.</p></div>` };
@@ -81,7 +81,11 @@ export async function readingTab(ctx, s, partId) {
       trackReading(root, s.num);
       const tocEl = root.querySelector('[data-toc]');
       if (window.matchMedia('(max-width: 1023px)').matches) tocEl.open = false;
-      if (partId) setTimeout(() => root.querySelector('#reading-part')?.scrollIntoView({ block: 'start' }), 0);
+      if (partId) setTimeout(() => {
+        const b = focusB != null && root.querySelector(`#reading-part [data-b="${Number(focusB)}"]`);
+        if (b) { b.scrollIntoView({ block: 'center' }); b.classList.add('flash'); }
+        else root.querySelector('#reading-part')?.scrollIntoView({ block: 'start' });
+      }, 0);
       const save = async (btn, id) => {
         const on = !done.has(id);
         btn.disabled = true;

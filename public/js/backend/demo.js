@@ -1,6 +1,7 @@
 // מצב הדגמה: עובד בלי שרת, שומר הכול בדפדפן בלבד.
 // מיועד לצפייה ולבדיקה לפני הקמת Supabase. במצב הזה התשובות נטענות לדפדפן, ולכן הוא לא מתאים לשימוש אמיתי.
 import { demoUsage, DEMO_PEOPLE } from './demo-usage.js';
+import { fullText, terms } from '../material.js';
 const KEY = 'stagea-demo-v1';
 const GAPS = [1, 3, 7, 14];
 const DAY = 86400000;
@@ -343,6 +344,26 @@ export class DemoBackend {
     return all.map((q, i) => ({ question_id: q.id, stem: q.stem, map_topic: q.mapTopic, session: 1, exam: null, answered: 5, wrong: 4 - (i % 3) }));
   }
   async createCohort(name) { return { id: 'demo2', name }; }
+  // הדגמה בלבד: חיפוש מילים פשוט, בלי מודל. מחזיר את הפסקאות המתאימות ביותר כציטוט.
+  async ask({ question, num }) {
+    const q = terms(question);
+    const sess = (await this.getSessions()).filter(s => s.accessible && (num == null || s.num === num));
+    const hits = [];
+    for (const s of sess) {
+      const r = await this.getSessionReading(s.num);
+      for (const p of r?.parts || []) (p.blocks || []).forEach((b, i) => {
+        const t = fullText(b); if (!t || b.type === 'h') return;
+        const words = terms(t + ' ' + p.title);
+        const score = q.filter(w => words.some(x => x.includes(w) || w.includes(x))).length / (q.length || 1);
+        if (score > 0.34) hits.push({ score, text: t, src: { num: s.num, part: p.id, b: i, partTitle: p.title, session: s.title } });
+      });
+    }
+    hits.sort((a, b) => b.score - a.score);
+    const top = hits.slice(0, 3);
+    if (!top.length) return { answer: num != null ? 'לא מצאתי את זה בחומר של המפגש הזה.' : 'לא מצאתי את זה בחומר של התוכנית.', sources: [], remaining: null, demo: true };
+    const cut = t => t.length > 260 ? t.slice(0, 260).replace(/\s\S*$/, '') + '…' : t;
+    return { answer: top.map((h, i) => `${cut(h.text)} [${i + 1}]`).join('\n\n'), sources: top.map(h => h.src), remaining: null, demo: true };
+  }
   async verifyLink() {}
   async lecturers() { return [{ id: 'demo-user', full_name: this.s.user?.full_name, email: this.s.user?.email, role: this.role, activated_at: new Date().toISOString() }, { id: 'demo-lec2', full_name: 'ד"ר מרצה לדוגמה', email: 'lecturer2@example.com', role: 'lecturer', activated_at: null }]; }
   async cohortLecturers() { return [{ cohort_id: 'demo', lecturer_id: 'demo-user' }]; }

@@ -636,3 +636,49 @@ label.row { max-width: 100%; flex-wrap: wrap; }
 }
 /* טלפון: טבלאות רחבות נגללות לצד במקום להידחס */
 @media (max-width: 599px) { table.data.wide { min-width: 620px; } }
+
+/* ---------- שאלו את החומר ---------- */
+.ask { display: flex; flex-direction: column; gap: 14px; }
+.ask-lead { margin: 0; color: var(--ink-2); }
+.ask-log { display: flex; flex-direction: column; gap: 12px; }
+.ask-log:empty { display: none; }
+.ask-q { align-self: flex-start; max-width: 88%; background: var(--ice); color: var(--navy); padding: 9px 13px; border-radius: 12px 12px 12px 3px; white-space: pre-wrap; }
+.ask-a { border-inline-start: 3px solid var(--accent); padding: 2px 14px 2px 0; line-height: 1.75; }
+.ask-a p { margin: 0 0 8px; }
+.ask-a ul { margin: 0 0 8px; padding-inline-start: 20px; }
+.ask-a .cite { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; margin-inline: 2px; border-radius: 10px; background: var(--ice); color: var(--blue); font-size: .75rem; font-weight: 600; text-decoration: none; vertical-align: 2px; }
+.ask-a .cite:hover, .ask-a .cite:focus-visible { background: var(--blue); color: #fff; }
+.ask-src { margin: 10px 0 0; padding: 10px 0 0; border-top: 1px dashed var(--line); font-size: .85rem; padding-inline-start: 22px; }
+.ask-src li { margin-bottom: 3px; }
+.ask-a.pending { border-color: var(--line); }
+.ask-a .dots { display: inline-flex; gap: 5px; padding: 8px 0; }
+.ask-a .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--blue-soft); animation: ask-breathe 1.8s ease-in-out infinite; }
+.ask-a .dots i:nth-child(2) { animation-delay: .3s; } .ask-a .dots i:nth-child(3) { animation-delay: .6s; }
+@keyframes ask-breathe { 0%, 100% { opacity: .3; transform: scale(.85); } 50% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .ask-a .dots i { animation: none; opacity: .7; } }
+.ask-examples { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-btn { font: inherit; font-size: .85rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 6px 12px; cursor: pointer; text-align: start; }
+.chip-btn:hover { border-color: var(--blue-soft); color: var(--blue); }
+.ask-form { display: flex; gap: 8px; align-items: flex-end; }
+.ask-form textarea { flex: 1; min-width: 0; resize: vertical; min-height: 48px; max-height: 200px; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--surface); color: var(--navy); }
+.ask-form textarea:focus { outline: 2px solid var(--blue-soft); outline-offset: 1px; }
+.ask-foot { margin: 0; }
+.ask-page .card { max-width: 760px; }
+
+.ask-fab { position: fixed; inset-inline-start: auto; inset-inline-end: 24px; bottom: 24px; z-index: 30; display: flex; align-items: center; gap: 8px; padding: 11px 16px; border-radius: 24px; border: 1px solid var(--line); background: var(--surface); color: var(--blue); font: inherit; font-weight: 600; cursor: pointer; box-shadow: var(--shadow-sm); }
+.ask-fab:hover { background: var(--ice); }
+.drawer-back:not([hidden]) { position: fixed; inset: 0; background: rgba(18, 25, 37, .3); z-index: 40; }
+.drawer:not([hidden]) { position: fixed; top: 0; bottom: 0; inset-inline-end: 0; width: min(440px, 100vw); z-index: 41; background: var(--surface); box-shadow: 10px 0 30px rgba(8, 15, 52, .12); padding: 16px 20px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.drawer-head h2 { margin: 0; font-size: 1.15rem; }
+@media (max-width: 1023px) {
+  .ask-fab { bottom: calc(70px + env(safe-area-inset-bottom)); inset-inline-end: 14px; padding: 10px 14px; }
+  .drawer:not([hidden]) { top: auto; height: 86vh; width: 100vw; border-radius: 16px 16px 0 0; }
+}
+
+/* קפיצה לפסקה מתוך תשובה */
+.reading-body [data-b].flash { animation: b-flash 2.6s ease-out; border-radius: 6px; }
+@keyframes b-flash { 0%, 30% { background: var(--hy-bg); box-shadow: 0 0 0 6px var(--hy-bg); } 100% { background: transparent; box-shadow: 0 0 0 6px transparent; } }
+.ask-examples[hidden] { display: none; }
+.drawer .ask { flex: 1; min-height: 0; }
+.drawer .ask-log { flex: 1; min-height: 0; overflow-y: auto; padding-inline-end: 4px; }
+.drawer:not([hidden]) { overflow: hidden; }

@@ -35,7 +35,7 @@ export default async function sessionView(ctx, r) {
   }
 
   let body = '', mount = () => {};
-  if (tab === 'prep') ({ body, mount } = await readingTab(ctx, s, r.params[2]));
+  if (tab === 'prep') ({ body, mount } = await readingTab(ctx, s, r.params[2] && decodeURIComponent(r.params[2]), r.query.get('b')));
   else if (tab === 'learn') ({ body, mount } = deckTab(ctx, s, content.learn, r.query.get('view')));
   else if (tab === 'practice') ({ body, mount } = await practiceTab(ctx, s));
   else if (tab === 'listen') ({ body, mount } = await (await import('./podcast.js')).podcastTab(ctx, s));
@@ -46,10 +46,12 @@ export default async function sessionView(ctx, r) {
     body = (await lecturerBrief(ctx, s).catch(() => '')) + body;
   }
 
+  // שאלה חופשית על החומר של המפגש הזה (כשיש פרק קריאה)
+  const drawer = s.built !== false && (ctx.cfg?.askEnabled !== false) ? (await import('./ask.js')).askDrawer(ctx, s) : null;
   return {
     active: 'sessions', title: `מפגש ${num}`,
-    main: `<div style="--accent:${esc(s.accent)}" class="stack lg">${head}${body}</div>`,
-    mount,
+    main: `<div style="--accent:${esc(s.accent)}" class="stack lg">${head}${body}</div>${drawer?.html ?? ''}`,
+    mount(root) { mount?.(root); drawer?.mount(root); },
   };
 }
 

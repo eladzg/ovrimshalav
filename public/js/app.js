@@ -49,6 +49,7 @@ const VIEWS = {
   admin: () => import('./views/admin.js'),
   settings: () => import('./views/settings.js'),
   me: () => import('./views/usage.js'),
+  ask: () => import('./views/ask.js'),
   present: () => import('./views/present.js'),
   notes: () => import('./views/present.js'),
   login: () => import('./views/login.js'),
@@ -70,6 +71,7 @@ const NAV = [
   ['sessions', 'sessions', 'המפגשים'],
   ['practice', 'review', 'תרגול'],
   ['exams', 'exam', 'מבחני הדמיה'],
+  ['ask', 'ask', 'שאלו את החומר'],
   ['glossary', 'glossary', 'מילון מונחים'],
 ];
 
@@ -95,6 +97,7 @@ function moreItems() {
   const staff = ctx.isStaff();
   return [
     ...(staff ? [['exams', 'exam', 'מבחני הדמיה']] : []),
+    ['ask', 'ask', 'שאלו את החומר'],
     ['glossary', 'glossary', 'מילון מונחים'],
     ...(!staff && cfg.showMyInsights !== false ? [['me', 'chart', 'ההתקדמות שלי']] : []),
     ...(staff ? [['admin/cohort', 'sessions', 'לוח המפגשים'], ['admin/track', 'target', 'מי צריך עזרה'], ['admin/usage', 'chart', 'ניתוח שימוש'],

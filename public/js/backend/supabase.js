@@ -206,6 +206,15 @@ export class SupabaseBackend {
     if (on) return this._sel(this.sb.from('cohort_lecturers').insert({ cohort_id: cohortId, lecturer_id: lecturerId }));
     return this._sel(this.sb.from('cohort_lecturers').delete().eq('cohort_id', cohortId).eq('lecturer_id', lecturerId));
   }
+  async ask({ question, num = null, history = [] }) {
+    const { data, error } = await this.sb.functions.invoke('ask', { body: { question, num, history } });
+    if (error) {
+      let detail = null;
+      try { detail = await error.context?.json?.(); } catch { /* ignore */ }
+      throw Object.assign(new Error(detail?.error || error.message), { code: detail?.error || 'network', detail });
+    }
+    return data;
+  }
   async manage(action, payload = {}) {
     const { data, error } = await this.sb.functions.invoke('manage-users', { body: { action, ...payload } });
     if (error) {

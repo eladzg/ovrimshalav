@@ -15,7 +15,7 @@ export default async function settingsView(ctx) {
         <fieldset class="stack" style="border:0;padding:0;margin:0"><legend class="small" style="font-weight:600;margin-bottom:6px">גודל טקסט</legend>
           <div class="row">${opt('text', 's', 'קטן', text)}${opt('text', 'm', 'רגיל', text)}${opt('text', 'l', 'גדול', text)}${opt('text', 'xl', 'גדול מאוד', text)}</div></fieldset>
       </section>
-      ${ctx.profile.is_demo ? `<section class="card stack"><h2>החשבון שלי</h2><p class="small">זה חשבון התנסות של מתמחה לדוגמה. אין לו סיסמה, והוא נמחק אחרי כמה ימים. מתמחים בתוכנית מקבלים חשבון אישי מהמרצה.</p></section>` : `<section class="card stack"><h2>החשבון שלי</h2>
+      ${ctx.profile.is_demo ? `<section class="card stack"><h2>החשבון שלי</h2><p class="small">זה חשבון התנסות של מתמחה לדוגמה. אין לו סיסמה, והוא נמחק לאחר מספר ימים. מתמחים בתוכנית מקבלים חשבון אישי מהמרצה.</p></section>` : `<section class="card stack"><h2>החשבון שלי</h2>
         <p class="small">${esc(ctx.profile.full_name)} · <span class="ltr">${esc(ctx.profile.email)}</span></p>
         <p class="small muted">כדי לשנות סיסמה, אפשר לבקש מהמרצה קישור איפוס.</p>
         ${staff && !ctx.api.demo ? `<div class="stack"><h3>אימות דו-שלבי</h3>

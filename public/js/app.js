@@ -90,14 +90,34 @@ function navHtml(active, due) {
       <button class="item logout" data-logout title="יציאה">${icon('logout')}<span class="txt">יציאה</span></button>
     </div></nav>`;
 }
+// טלפון: ארבעה יעדים קבועים ו"עוד", שפותח את כל השאר. כך כל מה שיש בתפריט הצד זמין גם בטלפון.
+function moreItems() {
+  const staff = ctx.isStaff();
+  return [
+    ...(staff ? [['exams', 'exam', 'מבחני הדמיה']] : []),
+    ['glossary', 'glossary', 'מילון מונחים'],
+    ...(!staff && cfg.showMyInsights !== false ? [['me', 'chart', 'ההתקדמות שלי']] : []),
+    ...(staff ? [['admin/cohort', 'sessions', 'לוח המפגשים'], ['admin/track', 'target', 'מי צריך עזרה'], ['admin/usage', 'chart', 'ניתוח שימוש'],
+      ['admin/content', 'lock', 'פתיחת חומר'], ...(ctx.role === 'admin' ? [['admin/org', 'users', 'מחזורים ומרצים']] : [])] : []),
+    ['settings', 'settings', 'הגדרות'],
+  ];
+}
 function bottomNavHtml(active, due) {
-  const items = [['', 'home', 'בית'], ['sessions', 'sessions', 'מפגשים'], ['practice', 'review', 'תרגול'], ['exams', 'exam', 'מבחנים'],
-    ctx.isStaff() ? ['admin', 'admin', 'מתמחים'] : ['glossary', 'glossary', 'מילון']];
+  const items = ctx.isStaff()
+    ? [['', 'home', 'בית'], ['sessions', 'sessions', 'מפגשים'], ['admin', 'admin', 'מתמחים'], ['practice', 'review', 'תרגול']]
+    : [['', 'home', 'בית'], ['sessions', 'sessions', 'מפגשים'], ['practice', 'review', 'תרגול'], ['exams', 'exam', 'מבחנים']];
+  const more = moreItems();
+  const isCur = p => active === p || (p && p !== 'admin' && active.startsWith(p + '/')) || (p === 'practice' && active === 'bank');
+  const moreCur = more.some(([p]) => isCur(p));
   return `<nav class="bottom-nav" aria-label="ניווט">${items.map(([p, ic, l]) => {
-    const cur = active === p || (p && active.startsWith(p + '/')) ? ' aria-current="page"' : '';
     const c = p === 'practice' && due ? `<span class="count num">${due}</span>` : '';
-    return `<a href="#/${p}"${cur}>${icon(ic, 22)}<span>${l}</span>${c}</a>`;
-  }).join('')}</nav>`;
+    return `<a href="#/${p}"${isCur(p) ? ' aria-current="page"' : ''}>${icon(ic, 22)}<span>${l}</span>${c}</a>`;
+  }).join('')}<button type="button" data-more-nav aria-expanded="false" aria-controls="more-sheet" ${moreCur ? 'aria-current="page"' : ''}>${icon('menu', 22)}<span>עוד</span></button></nav>
+  <div class="sheet-back" data-sheet-back hidden></div>
+  <div class="sheet" id="more-sheet" role="dialog" aria-label="עוד" hidden>
+    ${more.map(([p, ic, l]) => `<a class="sheet-item" href="#/${p}"${isCur(p) ? ' aria-current="page"' : ''}>${icon(ic)}<span>${l}</span></a>`).join('')}
+    <button type="button" class="sheet-item logout" data-logout>${icon('logout')}<span>יציאה</span></button>
+  </div>`;
 }
 
 let dueCache = 0;
@@ -120,7 +140,12 @@ function shell(active, view) {
     </div>
     ${bottomNavHtml(active, dueCache)}
     ${queueSize() ? `<div class="offline-pill">${queueSize()} תשובות ממתינות לסנכרון</div>` : ''}`;
-  app.querySelector('[data-logout]')?.addEventListener('click', async () => { await api.signOut(); ctx.session = null; ctx.go('login'); });
+  app.querySelectorAll('[data-logout]').forEach(b => b.addEventListener('click', async () => { await api.signOut(); ctx.session = null; ctx.profile = null; ctx.go('login'); }));
+  const sheet = app.querySelector('#more-sheet'), back = app.querySelector('[data-sheet-back]'), mb = app.querySelector('[data-more-nav]');
+  const setSheet = open => { sheet.hidden = back.hidden = !open; mb.setAttribute('aria-expanded', String(open)); if (open) sheet.querySelector('.sheet-item')?.focus(); };
+  mb?.addEventListener('click', () => setSheet(sheet.hidden));
+  back?.addEventListener('click', () => setSheet(false));
+  sheet?.addEventListener('keydown', e => { if (e.key === 'Escape') { setSheet(false); mb.focus(); } });
 }
 
 let routeSeq = 0;
@@ -146,6 +171,8 @@ async function route() {
     }
     const root = document.getElementById('app');
     await view.mount?.(root);
+    // בטלפון שורת הלשוניות נגללת לצד: מוודאים שהלשונית הנבחרת נראית
+    root.querySelectorAll('.tabs [aria-current]').forEach(t => { const bar = t.parentElement; if (bar.scrollWidth > bar.clientWidth) bar.scrollLeft += t.getBoundingClientRect().left - bar.getBoundingClientRect().left - 16; });
     if (!view.keepScroll) window.scrollTo(0, 0);
     document.title = (view.title ? view.title + ' | ' : '') + (cfg.programName || "שלב א'");
   } catch (e) {

@@ -612,3 +612,27 @@ table.sched tr.is-block td { background: var(--bad-bg); }
 @media (max-width: 760px) { .auth .side .constellation.neural { opacity: .5; } }
 /* הטקסט תמיד מעל האיור החי */
 .auth .side > :not(.constellation), .deck-title > :not(.constellation), .present .screen > :not(.constellation) { position: relative; z-index: 1; }
+
+/* טלפון: "עוד" בסרגל התחתון */
+.sheet, .sheet-back { display: none; }
+@media (max-width: 599px) {
+  .bottom-nav button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 58px; justify-content: center; background: none; border: 0; font: inherit; color: var(--ink-4); font-size: .72rem; cursor: pointer; }
+  .bottom-nav button[aria-current="page"], .bottom-nav button[aria-expanded="true"] { color: var(--blue); font-weight: 600; }
+  .sheet-back:not([hidden]) { display: block; position: fixed; inset: 0; background: rgba(18, 25, 37, .4); z-index: 38; }
+  .sheet:not([hidden]) { display: flex; flex-direction: column; position: fixed; inset-inline: 0; bottom: calc(58px + env(safe-area-inset-bottom)); z-index: 39; background: var(--surface); border-radius: 16px 16px 0 0; padding: 10px 10px 8px; box-shadow: 0 -10px 30px rgba(8, 15, 52, .15); max-height: 70vh; overflow-y: auto; }
+  .sheet-item { display: flex; align-items: center; gap: 12px; padding: 13px 14px; border-radius: 10px; color: var(--navy); text-decoration: none; background: none; border: 0; font: inherit; text-align: start; min-height: 48px; cursor: pointer; }
+  .sheet-item[aria-current="page"] { background: var(--ice); color: var(--blue); font-weight: 600; }
+  .sheet-item.logout { color: var(--bad); border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; margin-top: 4px; }
+  .bottom-nav { grid-template-columns: repeat(5, 1fr); }
+}
+/* בחירה בתוך תווית (מפגש, מחזור) לא חורגת מהמסך */
+label.row > select.input { max-width: 100%; min-width: 0; flex: 1 1 auto; }
+label.row { max-width: 100%; flex-wrap: wrap; }
+@media (max-width: 599px) {
+  .present .bar { gap: 8px; padding: 8px 10px; flex-wrap: wrap; }
+  .present .dots { display: none; }
+  .present .bar .seg { min-width: 0; font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .present .bar .clock { font-size: 1.1rem; }
+}
+/* טלפון: טבלאות רחבות נגללות לצד במקום להידחס */
+@media (max-width: 599px) { table.data.wide { min-width: 620px; } }

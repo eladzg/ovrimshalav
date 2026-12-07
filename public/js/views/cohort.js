@@ -111,7 +111,7 @@ export async function adminCohort(ctx, cid, cohorts) {
             outOfOrder ? '<strong style="color:var(--bad)">סדר המפגשים התהפך באחד המקומות</strong>' : '',
             ctx.cfg.examDate && sorted[sorted.length - 1] > ctx.cfg.examDate ? '<strong style="color:var(--bad)">המפגש האחרון אחרי תאריך הבחינה</strong>' : '',
           ].filter(Boolean).join(' · ')}</p>
-          <div class="table-wrap"><table class="data sched"><thead><tr><th>מפגש</th><th>תאריך</th><th>הערה</th><th>שינוי</th></tr></thead><tbody>
+          <div class="table-wrap"><table class="data sched wide"><thead><tr><th>מפגש</th><th>תאריך</th><th>הערה</th><th>שינוי</th></tr></thead><tbody>
           ${rows.map(r => {
             const alts = altDays(r.day);
             const n = [

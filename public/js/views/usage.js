@@ -42,7 +42,7 @@ function personHtml(sum, cover, { self }) {
       <div class="stat"><span class="ico">${icon('review')}</span><span><span class="v num">${sum.changedToRight} / ${sum.changedToWrong}</span><span class="l">שינויי תשובה: תיקנו / קלקלו</span></span></div>
     </section>
     <section class="card stack"><h2>קריאה לפני המפגשים</h2>
-      ${cover.length ? `<div class="table-wrap"><table class="data"><thead><tr><th>מפגש</th><th>חלקים שסימנת כנקראו</th><th>הערכה לפרק</th></tr></thead><tbody>
+      ${cover.length ? `<div class="table-wrap"><table class="data wide"><thead><tr><th>מפגש</th><th>חלקים שסימנת כנקראו</th><th>הערכה לפרק</th></tr></thead><tbody>
       ${cover.map(c => `<tr><td><a href="#/session/${c.num}/prep">${c.num}. ${bidi(c.title)}</a></td>
         <td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="progress" style="width:90px"><span style="width:${c.total ? Math.round(100 * c.done / c.total) : 0}%"></span></div><span class="small num">${c.done}/${c.total}</span></div></td>
         <td class="small muted num">${fmtMin(c.expMin)}</td></tr>`).join('')}
@@ -61,7 +61,7 @@ function personHtml(sum, cover, { self }) {
       ${dayBars(sum.last14)}
       <p class="xs muted" style="margin:0">נספר רק זמן שבו האתר פתוח ויש פעילות. הפסקות לא נספרות.</p></section>
     <section class="card stack"><h2>קריאה לפני המפגשים</h2>
-      ${cover.length ? `<div class="table-wrap"><table class="data"><thead><tr><th>מפגש</th><th>חלקים שנקראו</th><th>זמן קריאה</th><th>הערכה לפרק</th></tr></thead><tbody>
+      ${cover.length ? `<div class="table-wrap"><table class="data wide"><thead><tr><th>מפגש</th><th>חלקים שנקראו</th><th>זמן קריאה</th><th>הערכה לפרק</th></tr></thead><tbody>
       ${cover.map(c => `<tr><td><a href="#/session/${c.num}/prep">${c.num}. ${bidi(c.title)}</a></td>
         <td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="progress" style="width:90px"><span style="width:${c.total ? Math.round(100 * c.done / c.total) : 0}%"></span></div><span class="small num">${c.done}/${c.total}</span></div></td>
         <td class="small num">${fmtMin(c.min)}</td><td class="small muted num">${fmtMin(c.expMin)}</td></tr>`).join('')}
@@ -185,12 +185,12 @@ async function overview({ events, res, names, sessions, readings }) {
   return {
     html: `
     <section class="card stack"><h2>פעילות בשבועות האחרונים</h2>
-      <div class="table-wrap"><table class="data"><thead><tr><th>שבוע</th><th>מתמחים פעילים</th><th>שעות למידה יחד</th><th></th></tr></thead><tbody>
+      <div class="table-wrap"><table class="data wide"><thead><tr><th>שבוע</th><th>מתמחים פעילים</th><th>שעות למידה יחד</th><th></th></tr></thead><tbody>
       ${weeks.map(w => `<tr><td class="small">מ-${w.w.getDate()}/${w.w.getMonth() + 1}</td><td class="num">${w.users.size} / ${res.size}</td><td class="num">${(w.sec / 3600).toFixed(1)}</td>
         <td style="width:40%"><div class="progress"><span style="width:${Math.round((w.sec / 3600 / maxH) * 100)}%"></span></div></td></tr>`).join('')}
       </tbody></table></div></section>
     <section class="card stack"><h2>מה עשו לקראת כל מפגש</h2>
-      <div class="table-wrap"><table class="data"><thead><tr><th>מפגש</th><th>התחילו לקרוא</th><th>קראו 80% ומעלה</th><th>ענו על השאלות</th><th>שמעו את הפודקאסט</th><th>עיינו בשקפים</th></tr></thead><tbody>
+      <div class="table-wrap"><table class="data wide"><thead><tr><th>מפגש</th><th>התחילו לקרוא</th><th>קראו 80% ומעלה</th><th>ענו על השאלות</th><th>שמעו את הפודקאסט</th><th>עיינו בשקפים</th></tr></thead><tbody>
       ${funnels.map(({ s, f }) => `<tr><td><a href="#/admin/usage?v=session&n=${s.num}">${s.num}. ${bidi(s.title)}</a></td>${[f.started, f.read80, f.questions, f.podcast, f.slides].map(n => `<td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="progress" style="width:70px"><span style="width:${Math.round(100 * n / f.residents)}%"></span></div><span class="small num">${n}/${f.residents}</span></div></td>`).join('')}</tr>`).join('')}
       </tbody></table></div></section>
     <section class="card stack"><h2>מי צריך תשומת לב</h2>
@@ -212,7 +212,7 @@ async function session({ ctx, r, events, res, sessions, readings }) {
   return {
     html: `${pick}
     <section class="card stack"><h2>פרק ההכנה, חלק אחרי חלק</h2>
-      <div class="table-wrap"><table class="data"><thead><tr><th>חלק</th><th>קראו</th><th>זמן אופייני</th><th>מול הצפוי</th><th>חזרו לחלק</th><th>רפרוף</th></tr></thead><tbody>
+      <div class="table-wrap"><table class="data wide"><thead><tr><th>חלק</th><th>קראו</th><th>זמן אופייני</th><th>מול הצפוי</th><th>חזרו לחלק</th><th>רפרוף</th></tr></thead><tbody>
       ${rs.parts.map(p => `<tr><td class="small"><a href="#/session/${n}/prep/${encodeURIComponent(p.id)}">${p.k + 1}. ${bidi(p.title)}</a></td><td class="num small">${p.readers}/${res.size}</td>
         <td class="num small">${fmtMin(p.medianMin)} <span class="xs muted">מתוך ${p.minutes}</span></td><td>${ratioBar(p.ratio)}</td>
         <td class="num small">${P(p.revisitPct)}</td><td class="num small">${P(p.skimPct)}</td></tr>`).join('')}
@@ -223,7 +223,7 @@ async function session({ ctx, r, events, res, sessions, readings }) {
         <div class="row xs muted" style="gap:10px"><a href="#/session/${n}/prep/${encodeURIComponent(b.part)}">${bidi(b.partTitle)}</a><span>${ratioBar(b.ratio)}</span><span>${b.readers} קוראים</span>${b.back >= 0.3 ? `<span>חזרו אליו בממוצע ${b.back.toFixed(1)} פעמים</span>` : ''}</div></li>`).join('')}</ol>` : `<p class="small muted">צריך לפחות ${MIN_READERS} קוראים לכל קטע.</p>`}
     </section>
     ${slides.length ? `<section class="card stack"><h2>שקפים שנשארו עליהם הכי הרבה זמן</h2>
-      <div class="table-wrap"><table class="data"><thead><tr><th>שקף</th><th>זמן אופייני</th><th>צפו</th><th>חזרו אליו</th></tr></thead><tbody>
+      <div class="table-wrap"><table class="data wide"><thead><tr><th>שקף</th><th>זמן אופייני</th><th>צפו</th><th>חזרו אליו</th></tr></thead><tbody>
       ${slides.map(x => `<tr><td class="small">${bidi(x.title)}</td><td class="num small">${fmtSec(x.med)}</td><td class="num small">${x.n}</td><td class="num small">${x.back}</td></tr>`).join('')}</tbody></table></div></section>` : ''}`,
     mount(root) { root.querySelector('[data-pick]')?.addEventListener('change', e => ctx.go(`admin/usage?v=session&n=${e.target.value}`)); },
   };
@@ -239,7 +239,7 @@ async function questions({ ctx, r, events, res, sessions }) {
   return {
     html: `<div class="row between">${pick}<span class="small muted">${st.length} שאלות עם תשובות${flagged ? ` · <strong style="color:var(--bad)">${flagged} לבדיקה</strong>` : ''}</span></div>
     <section class="card tight">
-      <div class="table-wrap"><table class="data"><thead><tr><th>שאלה</th><th>ענו</th><th>נכונות</th><th title="מתאם בין ההצלחה בשאלה להצלחה הכללית. מעל 0.2 טוב, מתחת ל-0 חשוד">הבחנה</th><th>זמן אופייני</th><th>מה לבדוק</th></tr></thead><tbody>
+      <div class="table-wrap"><table class="data wide"><thead><tr><th>שאלה</th><th>ענו</th><th>נכונות</th><th title="מתאם בין ההצלחה בשאלה להצלחה הכללית. מעל 0.2 טוב, מתחת ל-0 חשוד">הבחנה</th><th>זמן אופייני</th><th>מה לבדוק</th></tr></thead><tbody>
       ${st.map(x => { const q = qs[x.qid]; return `<tr><td><details><summary class="small">${rich(trim(q?.stem || x.qid, 110))}</summary>
           <div class="dist">${(q?.options || []).map((o, i) => `<div class="drow ${i === x.key ? 'key' : ''}"><span class="letter">${LETTERS[i]}</span><span class="txt small">${rich(trim(o, 90))}</span><span class="bar"><span style="width:${Math.round(100 * x.dist[i] / x.n)}%"></span></span><span class="xs num">${x.dist[i]}</span></div>`).join('')}
           <div class="xs muted">${topicName(ctx.topics, x.mt)}${x.changedToWrong || x.changedToRight ? ` · שינוי תשובה: ${x.changedToRight} לנכונה, ${x.changedToWrong} מנכונה לשגויה` : ''}${x.fastPct ? ` · ${P(x.fastPct)} ענו מהר מאוד` : ''}</div></div></details></td>
@@ -262,7 +262,7 @@ async function peopleView({ ctx, r, events, res, names, people }) {
   }
   const rows = [...res].map(id => ({ id, name: names[id], ...userSummary(events, id) })).sort((a, b) => b.min14 - a.min14);
   return {
-    html: `<section class="card tight"><div class="table-wrap"><table class="data"><thead><tr><th>מתמחה</th><th>פעילות אחרונה</th><th>שבועיים אחרונים</th><th>ימי למידה</th><th>קריאה</th><th>שאלות</th><th>נכונות</th><th>זמן לשאלה</th><th>מהירות מאוד</th></tr></thead><tbody>
+    html: `<section class="card tight"><div class="table-wrap"><table class="data wide"><thead><tr><th>מתמחה</th><th>פעילות אחרונה</th><th>שבועיים אחרונים</th><th>ימי למידה</th><th>קריאה</th><th>שאלות</th><th>נכונות</th><th>זמן לשאלה</th><th>מהירות מאוד</th></tr></thead><tbody>
       ${rows.map(x => `<tr><td><a href="#/admin/usage?v=people&u=${encodeURIComponent(x.id)}"><strong>${esc(x.name)}</strong></a></td><td class="small">${x.last ? relDays(x.last) : '<span class="muted">—</span>'}</td>
         <td class="num small">${fmtMin(x.min14)}</td><td class="num small">${x.activeDays14}/14</td><td class="num small">${fmtMin(x.readMin)}</td>
         <td class="num small">${x.q}</td><td class="num small">${x.q ? pct(x.ok, x.q) + '%' : '—'}</td><td class="num small">${fmtSec(x.medianSec)}</td>

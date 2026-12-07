@@ -1,5 +1,5 @@
 // שמירת מעטפת האתר וחומרי קריאה שכבר נפתחו, לשימוש בלי חיבור
-const SHELL = 'stagea-shell-v4';
+const SHELL = 'stagea-shell-v5';
 const DATA = 'stagea-data-v1';
 const SHELL_FILES = ['./', 'index.html', 'css/app.css', 'config.js', 'manifest.webmanifest', 'icons/icon.svg',
   'js/app.js', 'js/ui.js', 'js/offline.js', 'js/backend/supabase.js', 'js/backend/demo.js', 'js/backend/demo-usage.js', 'js/analytics.js', 'js/insights.js',
@@ -20,10 +20,14 @@ self.addEventListener('fetch', e => {
       .catch(() => caches.match(req)));
     return;
   }
-  if (url.origin === location.origin || url.hostname.endsWith('fonts.googleapis.com') || url.hostname.endsWith('fonts.gstatic.com') || url.hostname === 'cdn.jsdelivr.net') {
-    e.respondWith(caches.match(req).then(hit => {
-      const net = fetch(req).then(res => { if (res.ok) { const copy = res.clone(); caches.open(SHELL).then(c => c.put(req, copy)); } return res; }).catch(() => hit);
-      return hit || net;
-    }));
+  // קבצי האתר עצמו: רשת קודם, כדי שעדכון (כולל config.js) ייראה מיד. בלי חיבור: מהזיכרון
+  if (url.origin === location.origin) {
+    e.respondWith(fetch(req).then(res => { if (res.ok) { const copy = res.clone(); caches.open(SHELL).then(c => c.put(req, copy)); } return res; })
+      .catch(() => caches.match(req)));
+    return;
+  }
+  // גופנים וספריות חיצוניות עם גרסה קבועה: מהזיכרון קודם
+  if (url.hostname.endsWith('fonts.googleapis.com') || url.hostname.endsWith('fonts.gstatic.com') || url.hostname === 'cdn.jsdelivr.net') {
+    e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok) { const copy = res.clone(); caches.open(SHELL).then(c => c.put(req, copy)); } return res; })));
   }
 });

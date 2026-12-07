@@ -1,6 +1,6 @@
 // ניהול המחזור: מועד קבוע למפגשים, בדיקת חגים, ולוח שהמתמחים מוסיפים ליומן.
 import { esc, bidi, icon, toast, copyText } from '../ui.js';
-import { DAYS, plan, summarize, altDays, short, dayName, alignTo, feedUrl, timeRange as fmtRange } from '../schedule.js';
+import { DAYS, plan, altDays, short, dayName, alignTo, feedUrl, addDays, holidayOn, timeRange as fmtRange } from '../schedule.js';
 
 export async function adminCohort(ctx, cid, cohorts) {
   const { api } = ctx;
@@ -8,16 +8,18 @@ export async function adminCohort(ctx, cid, cohorts) {
   const list = sessions.map(s => ({ num: s.num, title: s.title }));
   const hasSaved = Object.keys(saved).length > 0;
   const savedDays = Object.values(saved).map(x => x.date).sort();
-  const firstSaved = savedDays[0];
+  const firstFuture = () => savedDays.find(d => d >= new Date().toISOString().slice(0, 10));
   const st = {
     weekday: cohort?.meet_weekday ?? 4,
     start: cohort?.meet_start?.slice(0, 5) || '16:00',
     end: cohort?.meet_end?.slice(0, 5) || '17:30',
     location: cohort?.meet_location || '',
-    first: firstSaved || alignTo(sessions[0]?.date || new Date().toISOString().slice(0, 10), cohort?.meet_weekday ?? 4),
+    first: firstFuture() || alignTo(sessions[0]?.date || new Date().toISOString().slice(0, 10), cohort?.meet_weekday ?? 4),
   };
-  // לוח שמור נטען כתאריכים ידניים, כדי שיוצג בדיוק כפי שנשמר
-  let choices = hasSaved ? Object.fromEntries(Object.entries(saved).map(([n, x]) => [n, 'date:' + x.date])) : {};
+  // מצב העריכה: תאריך לכל מפגש, והערות על הזזות. מפגש שכבר התקיים נעול.
+  const today = new Date().toISOString().slice(0, 10);
+  let days = Object.fromEntries(Object.entries(saved).map(([n, x]) => [n, x.date]));
+  let notes = {};
   const name = cohorts.find(c => c.id === cid)?.name || cohort?.name || '';
 
   const form = `
@@ -28,11 +30,11 @@ export async function adminCohort(ctx, cid, cohorts) {
         <div class="field"><label for="cw">יום בשבוע</label><select id="cw" name="weekday" class="input">${[0, 1, 2, 3, 4].map(d => `<option value="${d}" ${d === st.weekday ? 'selected' : ''}>${DAYS[d]}</option>`).join('')}</select></div>
         <div class="field"><label for="cs">משעה</label><input id="cs" name="start" type="time" class="input ltr" value="${st.start}" required></div>
         <div class="field"><label for="ce">עד שעה</label><input id="ce" name="end" type="time" class="input ltr" value="${st.end}" required></div>
-        <div class="field"><label for="cf">המפגש הראשון</label><input id="cf" name="first" type="date" class="input ltr" value="${st.first}" required></div>
+        <div class="field"><label for="cf">${hasSaved ? 'המפגש הבא' : 'המפגש הראשון'}</label><input id="cf" name="first" type="date" class="input ltr" value="${st.first}" required></div>
         <div class="field wide"><label for="cl">מקום או קישור</label><input id="cl" name="location" class="input" value="${esc(st.location)}" placeholder="לדוגמה: חדר ישיבות, קומה 3, או קישור לזום"></div>
         <div class="field btns"><button class="btn" type="submit">${hasSaved ? 'בנייה מחדש' : 'בניית הלוח'}</button></div>
       </form>
-      ${hasSaved ? '<p class="xs muted" style="margin:0">"בנייה מחדש" מחשבת את כל התאריכים מההתחלה לפי היום והשעה שבטופס. שינויים ידניים בתאריכים בודדים אפשר לעשות ישירות בטבלה.</p>' : ''}
+      ${hasSaved ? '<p class="xs muted" style="margin:0">שינוי שעה או מקום חל על כל המפגשים אחרי השמירה. "בנייה מחדש" מחשבת מחדש רק מפגשים שעוד לא התקיימו, החל מהתאריך שבשדה "המפגש הבא". שינוי של מפגש בודד עושים ישירות בטבלה.</p>' : ''}
     </section>
     <section class="card stack" data-plan></section>
     <section class="card stack" data-share></section>`;
@@ -43,61 +45,110 @@ export async function adminCohort(ctx, cid, cohorts) {
       const f = root.querySelector('[data-form]');
       const planBox = root.querySelector('[data-plan]');
       const read = () => { const d = Object.fromEntries(new FormData(f)); d.weekday = Number(d.weekday); return d; };
+      const past = n => hasSaved && saved[n] && saved[n].date < today;
+      const note = (n, t) => { (notes[n] ??= []).push(t); };
+      // בנייה: לכל המפגשים, או בלוח שמור רק למפגשים שעוד לא התקיימו
+      const build = () => {
+        const st2 = read();
+        const todo = list.filter(x => !past(x.num));
+        const rows = plan({ first: st2.first, weekday: st2.weekday, sessions: todo });
+        notes = {};
+        rows.forEach(r => { days[r.num] = r.day; r.moved.forEach(m => note(r.num, `הוזז מ-${short(m.from)} (${m.holiday.name})`)); });
+      };
+      // דחייה או הקדמה בשבוע של מפגש וכל מה שאחריו. חג או ערב חג שנופלים בדרך נדחים שוב, עם הערה.
+      const shiftFrom = (n, dir) => {
+        const later = list.filter(x => x.num >= n && !past(x.num) && days[x.num]);
+        if (dir > 0) {
+          later.forEach(x => { days[x.num] = addDays(days[x.num], 7); });
+          note(n, 'נדחה בשבוע ידנית');
+          later.forEach((x, i) => {
+            let g = 0;
+            while (holidayOn(days[x.num])?.level === 'block' && g++ < 4) {
+              note(x.num, `הוזז מ-${short(days[x.num])} (${holidayOn(days[x.num]).name})`);
+              later.slice(i).forEach(y => { days[y.num] = addDays(days[y.num], 7); });
+            }
+          });
+          return;
+        }
+        // הקדמה: כל מפגש זז שבוע אחורה. אם נופל על חג, עובר ליום אחר באותו שבוע.
+        // אם אין יום פנוי, או שהוא היה מקדים את המפגש הקודם, ההקדמה נעצרת שם והשאר נשארים במקומם.
+        const prevOf = x => { const i = list.findIndex(y => y.num === x.num); return i > 0 ? days[list[i - 1].num] : null; };
+        let first = true;
+        for (const x of later) {
+          let d = addDays(days[x.num], -7);
+          const h = holidayOn(d);
+          if (h?.level === 'block') {
+            const alt = altDays(d).sort((a, b) => Math.abs(a[0]) - Math.abs(b[0]))[0];
+            if (!alt) { if (first) toast('אין יום פנוי בשבוע הקודם בגלל ' + h.name); break; }
+            note(x.num, `הוקדם ל${dayName(alt[1])} בגלל ${h.name}`); d = alt[1];
+          }
+          const prev = prevOf(x);
+          if (prev && d <= prev) { if (first) toast('אי אפשר להקדים: המפגש הקודם באותו שבוע'); break; }
+          days[x.num] = d;
+          if (first) note(n, 'הוקדם בשבוע ידנית');
+          first = false;
+        }
+      };
       const draw = () => {
         const s = read();
         if (s.end <= s.start) { planBox.innerHTML = '<div class="alert bad">שעת הסיום צריכה להיות אחרי שעת ההתחלה.</div>'; return; }
-        const rows = plan({ first: s.first, weekday: s.weekday, sessions: list, choices });
-        const sum = summarize(rows);
+        const rows = list.filter(x => days[x.num]).map(x => ({ ...x, day: days[x.num], holiday: holidayOn(days[x.num]), past: past(x.num) }));
+        if (!rows.length) { planBox.innerHTML = ''; return; }
+        const sorted = rows.map(r => r.day).sort();
+        const clash = rows.filter(r => rows.some(o => o !== r && o.day === r.day)).length;
+        const outOfOrder = rows.some((r, i) => i && r.day < rows[i - 1].day);
+        const blocked = rows.filter(r => r.holiday?.level === 'block' && !r.past).length;
+        const warned = rows.filter(r => r.holiday?.level === 'warn' && !r.past).length;
+        const moved = Object.keys(notes).length;
         planBox.innerHTML = `
-          <div class="row between"><h2>הלוח המוצע</h2>
-            <span class="small muted">${rows.length} מפגשים, ${dayName(sum.first)} ${short(sum.first)} עד ${short(sum.last)} · ${fmtRange(s.start, s.end)}</span></div>
+          <div class="row between"><h2>${hasSaved ? 'הלוח' : 'הלוח המוצע'}</h2>
+            <span class="small muted">${rows.length} מפגשים, ${short(sorted[0])} עד ${short(sorted[sorted.length - 1])} · ${fmtRange(s.start, s.end)}</span></div>
           <p class="small" style="margin:0">${[
-            sum.moved ? `<strong>${sum.moved}</strong> הוזזו בגלל חג` : 'אין מפגשים שהוזזו',
-            sum.blocked ? `<strong style="color:var(--bad)">${sum.blocked} עדיין נופלים על חג או ערב חג</strong>` : '',
-            sum.warned ? `${sum.warned} עם הערה לשיקולכם (חול המועד, פורים, ימי זיכרון)` : '',
-            sum.clash ? `<strong style="color:var(--bad)">${sum.clash} מפגשים באותו תאריך</strong>` : '',
-            ctx.cfg.examDate && sum.last > ctx.cfg.examDate ? `<strong style="color:var(--bad)">המפגש האחרון אחרי תאריך הבחינה</strong>` : '',
+            moved ? `<strong>${moved}</strong> מפגשים הוזזו` : (hasSaved ? '' : 'אין מפגשים שהוזזו'),
+            blocked ? `<strong style="color:var(--bad)">${blocked} נופלים על חג או ערב חג</strong>` : '',
+            warned ? `${warned} עם הערה לשיקולכם (חול המועד, פורים, ימי זיכרון)` : '',
+            clash ? `<strong style="color:var(--bad)">${clash} מפגשים באותו תאריך</strong>` : '',
+            outOfOrder ? '<strong style="color:var(--bad)">סדר המפגשים התהפך באחד המקומות</strong>' : '',
+            ctx.cfg.examDate && sorted[sorted.length - 1] > ctx.cfg.examDate ? '<strong style="color:var(--bad)">המפגש האחרון אחרי תאריך הבחינה</strong>' : '',
           ].filter(Boolean).join(' · ')}</p>
           <div class="table-wrap"><table class="data sched"><thead><tr><th>מפגש</th><th>תאריך</th><th>הערה</th><th>שינוי</th></tr></thead><tbody>
           ${rows.map(r => {
-            const alts = altDays(r.slot);
-            const note = [
-              ...r.moved.map(m => `<span class="xs">הוזז מ-${short(m.from)} (${esc(m.holiday.name)})</span>`),
+            const alts = altDays(r.day);
+            const n = [
+              ...(notes[r.num] || []).map(t => `<span class="xs">${esc(t)}</span>`),
               r.holiday ? `<span class="chip ${r.holiday.level === 'block' ? 'bad' : 'warn'}">${esc(r.holiday.name)}</span>` : '',
-              r.choice?.startsWith('date:') && !hasSaved ? '<span class="xs muted">תאריך ידני</span>' : '',
             ].filter(Boolean).join(' ');
-            const opt = (v, l) => `<option value="${v}" ${(r.choice || '') === v ? 'selected' : ''}>${l}</option>`;
-            return `<tr class="${r.holiday?.level === 'block' ? 'is-block' : ''}">
+            return `<tr class="${r.holiday?.level === 'block' && !r.past ? 'is-block' : ''} ${r.past ? 'is-past' : ''}">
               <td class="small"><span class="num">${r.num}.</span> ${bidi(r.title)}</td>
               <td class="small nowrap"><strong>${dayName(r.day)}</strong> ${short(r.day)}</td>
-              <td>${note || '<span class="xs muted">—</span>'}</td>
-              <td><select class="input sm" data-choice="${r.num}" aria-label="שינוי למפגש ${r.num}">
-                ${opt('', r.moved.length ? 'נדחה בשבוע (אוטומטי)' : 'לפי המועד הקבוע')}
-                ${r.holiday || r.moved.length ? opt('keep', 'להשאיר בתאריך המקורי') : ''}
-                ${opt('shift', 'לדחות בשבוע, וכל הבאים אחריו')}
-                ${alts.map(([o, d]) => opt('off:' + o, `${o < 0 ? 'להקדים' : 'לדחות'} ל${dayName(d)} ${short(d)}`)).join('')}
-                ${r.choice?.startsWith('date:') ? opt(r.choice, `תאריך ידני: ${short(r.day)}`) : ''}
-                ${opt('manual', 'תאריך אחר…')}
-              </select></td></tr>`;
+              <td>${n || '<span class="xs muted">—</span>'}</td>
+              <td>${r.past ? '<span class="xs muted">התקיים</span>' : `<select class="input sm" data-act="${r.num}" aria-label="שינוי למפגש ${r.num}">
+                <option value="">ללא שינוי</option>
+                <option value="later">לדחות בשבוע, וכל הבאים אחריו</option>
+                <option value="earlier">להקדים בשבוע, וכל הבאים אחריו</option>
+                ${alts.map(([o, d]) => `<option value="off:${o}">רק אותו: ${o < 0 ? 'להקדים' : 'לדחות'} ל${dayName(d)} ${short(d)}</option>`).join('')}
+                <option value="manual">רק אותו: תאריך אחר…</option>
+              </select>`}</td></tr>`;
           }).join('')}
           </tbody></table></div>
           <div class="row" style="gap:12px"><button class="btn" data-save>שמירת הלוח</button>
-            <span class="xs muted">אחרי השמירה הלוח מופיע אצל המתמחים מיד, וגם ביומנים של מי שכבר הוסיף אותו (בדרך כלל תוך כמה שעות).</span></div>`;
-        planBox.querySelectorAll('[data-choice]').forEach(sel => sel.onchange = () => {
-          const n = Number(sel.dataset.choice);
-          if (sel.value === 'manual') {
-            const cur = rows.find(r => r.num === n).day;
-            const inp = document.createElement('input'); inp.type = 'date'; inp.className = 'input sm ltr'; inp.value = cur;
+            <span class="xs muted">אחרי השמירה הלוח מתעדכן אצל המתמחים מיד, וביומנים של מי שנרשם למנוי בדרך כלל תוך כמה שעות.</span></div>`;
+        planBox.querySelectorAll('[data-act]').forEach(sel => sel.onchange = () => {
+          const n = Number(sel.dataset.act), v = sel.value;
+          if (v === 'later') shiftFrom(n, 1);
+          else if (v === 'earlier') shiftFrom(n, -1);
+          else if (v.startsWith('off:')) { note(n, 'הועבר ליום אחר באותו שבוע'); days[n] = addDays(days[n], Number(v.slice(4))); }
+          else if (v === 'manual') {
+            const inp = document.createElement('input'); inp.type = 'date'; inp.className = 'input sm ltr'; inp.value = days[n];
             sel.replaceWith(inp); inp.focus();
-            inp.onchange = () => { if (inp.value) { choices[n] = 'date:' + inp.value; draw(); } };
+            inp.onchange = () => { if (inp.value) { days[n] = inp.value; note(n, 'תאריך ידני'); draw(); } };
             return;
           }
-          if (sel.value) choices[n] = sel.value; else delete choices[n];
           draw();
         });
         planBox.querySelector('[data-save]').onclick = async e => {
           const b = e.currentTarget;
-          if (sum.clash && !confirmClash()) return;
+          if (clash) { toast('יש שני מפגשים באותו תאריך. כדאי לתקן לפני השמירה.'); return; }
           b.disabled = true;
           try {
             await api.saveCohortSchedule(cid, { weekday: s.weekday, start: s.start, end: s.end, location: s.location },
@@ -108,10 +159,9 @@ export async function adminCohort(ctx, cid, cohorts) {
           } catch (err) { toast('לא נשמר: ' + err.message); b.disabled = false; }
         };
       };
-      const confirmClash = () => { toast('יש שני מפגשים באותו תאריך. כדאי לתקן לפני השמירה.'); return false; };
-      f.addEventListener('submit', e => { e.preventDefault(); choices = {}; draw(); });
-      ['weekday', 'start', 'end', 'location'].forEach(k => f.elements[k].addEventListener('change', () => { if (hasSaved && k === 'weekday') return; draw(); }));
-      f.elements.first.addEventListener('change', () => { if (!hasSaved) { choices = {}; draw(); } });
+      f.addEventListener('submit', e => { e.preventDefault(); build(); draw(); });
+      ['start', 'end', 'location'].forEach(k => f.elements[k].addEventListener('change', draw));
+      if (!hasSaved) build();
       draw();
 
       // שיתוף: קישור המנוי ליומן

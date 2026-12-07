@@ -569,3 +569,4 @@ table.sched tr.is-block td { background: var(--bad-bg); }
   .cohort-form .btns { grid-column: span 2; }
   table.sched .input.sm { max-width: 150px; }
 }
+.sched tr.is-past td { color: var(--ink-3); }

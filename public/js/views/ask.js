@@ -8,6 +8,7 @@ const ERR = {
   session_locked: () => 'החומר של המפגש הזה עוד לא נפתח.',
   not_configured: () => 'הכלי עוד לא הופעל בשרת.',
   model_error: () => 'לא התקבלה תשובה. כדאי לנסות שוב בעוד רגע.',
+  busy: () => 'השירות עמוס כרגע. כדאי לנסות שוב בעוד דקה.',
   empty_question: () => 'כדאי לכתוב שאלה של כמה מילים לפחות.',
 };
 const EXAMPLES = {
@@ -49,7 +50,7 @@ export function askPanel(ctx, { num = null, title = '' } = {}) {
         <textarea id="ask-q-${scope}" rows="2" maxlength="600" placeholder="מה רוצים לברר?" data-q></textarea>
         <button class="btn" data-send>לשאול ${icon('play', 16)}</button>
       </form>
-      <p class="xs muted ask-foot" data-foot>התשובות נכתבות על ידי מודל שפה ויכולות לטעות. הקישורים לחומר הם המקור הקובע.${ctx.api.demo ? ' במצב הדגמה מוצגות רק הפסקאות שהתאימו לחיפוש.' : ''}</p>
+      <p class="xs muted ask-foot" data-foot>השאלות נשלחות לשירות AI חיצוני, ולכן לא כותבים בהן פרטים מזהים של מטופלים. התשובות יכולות לטעות; הקישורים לחומר הם המקור הקובע.${ctx.api.demo ? ' במצב הדגמה מוצגות רק הפסקאות שהתאימו לחיפוש.' : ''}</p>
     </div>`;
 
   function mount(root) {

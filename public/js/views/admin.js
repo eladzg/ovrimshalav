@@ -70,14 +70,15 @@ function linkModal(title, name, res, reset = false) {
 }
 
 // ---------- מתמחים ----------
-async function people(ctx, cid) {
+async function people(ctx, cid, cohorts = []) {
   const { api } = ctx;
+  const cname = cohorts.find(c => c.id === cid)?.name || '';
   const rows = await api.cohortOverview(cid);
   const [sessions, exams] = await Promise.all([api.getSessions(), api.getExams()]);
   const status = p => p.disabled ? '<span class="chip gray">הגישה הושבתה</span>' : p.activated_at ? '<span class="chip ok">פעיל</span>' : '<span class="chip">הוזמן, עוד לא נכנס</span>';
   const html = `
     <div class="row between">
-      <p class="muted small" style="margin:0">${rows.length} מתמחים</p>
+      <p class="muted small" style="margin:0">${rows.length} מתמחים במחזור <strong>${esc(cname)}</strong>${cohorts.length > 1 ? ' · מחליפים מחזור בבחירה למעלה' : ''}</p>
       <div class="row"><button class="btn sm ghost" data-export>${icon('download', 16)} ייצוא ל-Excel</button>
       <button class="btn" data-add>${icon('admin', 18)} הוספת מתמחה</button></div>
     </div>
@@ -104,7 +105,7 @@ async function people(ctx, cid) {
           linkModal(b.dataset.act === '1' ? 'קישור לסיסמה חדשה' : 'קישור כניסה חדש', b.dataset.name, res, b.dataset.act === '1');
         } catch (err) { toast('לא הצלחתי להפיק קישור: ' + err.message); }
       });
-      root.querySelectorAll('[data-more]').forEach(b => b.onclick = () => moreModal(ctx, rows.find(p => p.id === b.dataset.more), sessions, exams));
+      root.querySelectorAll('[data-more]').forEach(b => b.onclick = () => moreModal(ctx, rows.find(p => p.id === b.dataset.more), sessions, exams, cohorts, cid));
       root.querySelector('[data-export]')?.addEventListener('click', () => exportExcel(ctx, cid, rows));
     },
   };
@@ -162,9 +163,13 @@ function addModal(ctx, cid) {
   });
 }
 
-function moreModal(ctx, p, sessions, exams) {
+function moreModal(ctx, p, sessions, exams, cohorts = [], cid = null) {
+  const others = cohorts.filter(c => c.id !== cid);
   modal(`<h2>${esc(p.full_name)}</h2>
+    <p class="small muted" style="margin:0">במחזור: <strong>${esc(cohorts.find(c => c.id === cid)?.name || '')}</strong></p>
     <div class="stack">
+      ${others.length ? `<div class="row" style="gap:8px"><select class="input" data-cto style="flex:1" aria-label="מחזור חדש">${others.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
+        <button class="btn secondary" data-move>העברה למחזור</button></div>` : ''}
       <button class="btn secondary" data-ov>${icon('lock', 16)} פתיחת חומר לפני המועד</button>
       <button class="btn ghost" data-dis>${p.disabled ? 'להחזיר את הגישה' : 'להשבית את הגישה (אפשר להחזיר אחר כך)'}</button>
       <button class="btn danger" data-del>${icon('x', 16)} מחיקת החשבון וכל הנתונים</button>
@@ -172,6 +177,11 @@ function moreModal(ctx, p, sessions, exams) {
     </div>`, {
     onMount: (m, close) => {
       m.querySelector('[data-ov]').onclick = () => { close(); overrideModal(ctx, p, sessions, exams); };
+      m.querySelector('[data-move]')?.addEventListener('click', async () => {
+        const to = m.querySelector('[data-cto]').value;
+        try { await ctx.api.manage('set_cohort', { user_id: p.id, cohort_id: to }); close(); toast('המתמחה הועבר למחזור ' + (cohorts.find(c => c.id === to)?.name || '')); ctx.refresh(); }
+        catch (e) { toast('ההעברה נכשלה: ' + (e.code || e.message)); }
+      });
       m.querySelector('[data-dis]').onclick = async () => {
         await ctx.api.manage('set_disabled', { user_id: p.id, disabled: !p.disabled }); close(); toast(p.disabled ? 'הגישה הוחזרה' : 'הגישה הושבתה'); ctx.refresh();
       };

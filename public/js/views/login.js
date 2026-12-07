@@ -20,6 +20,27 @@ export default async function loginView(ctx, r) {
       <a class="btn ghost" href="#/login" style="align-self:flex-start">חזרה להתחברות</a></div></div></div>` };
   }
 
+  if (mode === 'welcome') {
+    const t = r.query.get('t') || '', k = r.query.get('k') === 'recovery' ? 'recovery' : 'invite';
+    return {
+      bare: true, title: k === 'invite' ? 'ברוכים הבאים' : 'סיסמה חדשה',
+      main: `<div class="auth">${side}<div class="form"><div class="stack" style="width:min(380px,100%)">
+        <h2>${k === 'invite' ? 'ברוכים הבאים' : 'קביעת סיסמה חדשה'}</h2>
+        <p>${k === 'invite' ? 'הוזמנת לאתר ההכנה לבחינת שלב א\'. בשלב הבא קובעים סיסמה, ואיתה נכנסים מכל מכשיר.' : 'בשלב הבא קובעים סיסמה חדשה לחשבון.'}</p>
+        <div class="alert bad hidden" data-err></div>
+        <button class="btn" data-go ${t ? '' : 'disabled'}>המשך לקביעת סיסמה</button></div></div></div>`,
+      mount(root) {
+        const err = root.querySelector('[data-err]');
+        if (!t) { err.textContent = 'הקישור חסר או לא שלם. כדאי לבקש מהמרצה קישור חדש.'; err.classList.remove('hidden'); return; }
+        root.querySelector('[data-go]').onclick = async e => {
+          e.currentTarget.disabled = true;
+          try { await ctx.api.verifyLink(t, k); ctx.go('set-password'); }
+          catch { err.textContent = 'הקישור פג תוקף או שכבר נעשה בו שימוש. אפשר לבקש מהמרצה קישור חדש.'; err.classList.remove('hidden'); }
+        };
+      },
+    };
+  }
+
   if (mode === 'set-password') {
     const s = await ctx.api.getSession();
     if (!s && !ctx.api.demo) {

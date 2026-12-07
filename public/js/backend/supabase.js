@@ -38,6 +38,11 @@ export class SupabaseBackend {
     if (error) throw normalize(error);
   }
   async signOut() { await this.sb.auth.signOut(); this.cache = {}; }
+  // קישור הזמנה או איפוס שנשלח דרך #/welcome: מנצלים את הקוד החד-פעמי רק עכשיו, בלחיצה
+  async verifyLink(token_hash, type) {
+    const { error } = await this.sb.auth.verifyOtp({ token_hash, type });
+    if (error) throw normalize(error);
+  }
   async setPassword(password) {
     const { error } = await this.sb.auth.updateUser({ password });
     if (error) throw normalize(error);

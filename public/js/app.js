@@ -53,9 +53,10 @@ const VIEWS = {
   notes: () => import('./views/present.js'),
   login: () => import('./views/login.js'),
   'set-password': () => import('./views/login.js'),
+  welcome: () => import('./views/login.js'),
   forgot: () => import('./views/login.js'),
 };
-const PUBLIC = new Set(['login', 'set-password', 'forgot']);
+const PUBLIC = new Set(['login', 'set-password', 'forgot', 'welcome']);
 
 function parse() {
   const h = location.hash.replace(/^#\/?/, '');

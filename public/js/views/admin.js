@@ -36,6 +36,17 @@ export default async function adminView(ctx, r) {
   };
 }
 
+// ---------- קישור בטוח ----------
+// הקישור של Supabase חד-פעמי, ו-WhatsApp/iMessage פותחים אותו לבד כדי ליצור תצוגה מקדימה, וכך "שורפים" אותו.
+// לכן שולחים קישור לדף באתר שלנו (#/welcome), והקוד החד-פעמי מנוצל רק כשהאדם לוחץ "המשך".
+export function safeLink(link) {
+  try {
+    const u = new URL(link), t = u.searchParams.get('token'), k = u.searchParams.get('type');
+    if (t && k) return `${location.origin}${location.pathname}#/welcome?t=${encodeURIComponent(t)}&k=${encodeURIComponent(k)}`;
+  } catch { /* קישור הדגמה */ }
+  return link;
+}
+
 // ---------- הודעת הזמנה מוכנה ----------
 function inviteMessage(name, link, expires, reset = false) {
   const when = expires ? new Date(expires).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
@@ -44,6 +55,7 @@ function inviteMessage(name, link, expires, reset = false) {
     : `שלום ${name || ''},\nהוזמנת לאתר ההכנה לבחינת שלב א' בפסיכיאטריה של הילד והמתבגר.\nלקביעת סיסמה וכניסה:\n${link}\nהקישור חד-פעמי${when ? ` ובתוקף עד ${when}` : ''}. אם פג תוקפו, אפשר לבקש ממני קישור חדש.`;
 }
 function linkModal(title, name, res, reset = false) {
+  res = { ...res, link: safeLink(res.link) };
   const text = inviteMessage(name, res.link, res.expires_at, reset);
   modal(`<h2>${esc(title)}</h2>
     <p class="small">מעתיקים את ההודעה ושולחים אותה בוואטסאפ, ב-SMS או במייל. לחיצה על הקישור מובילה לקביעת סיסמה ולכניסה לאתר.</p>
@@ -129,6 +141,7 @@ function addModal(ctx, cid) {
           out.innerHTML = '<p class="small">מוסיף...</p>';
           try {
             const { results } = await ctx.api.manage('invite_bulk', { rows: rowsIn, cohort_id: cid });
+            results.forEach(r => { if (r.link) r.link = safeLink(r.link); });
             const ok = results.filter(r => r.link);
             const allText = ok.map(r => inviteMessage(r.full_name, r.link, r.expires_at)).join('\n\n------\n\n');
             out.innerHTML = `<div class="row"><span class="chip ok">${ok.length} נוספו</span>${results.length - ok.length ? `<span class="chip bad">${results.length - ok.length} לא נוספו</span>` : ''}</div>

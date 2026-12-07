@@ -54,8 +54,9 @@ export default async function dashboard(ctx) {
       <button class="btn secondary" data-howto-ok style="align-self:flex-start">הבנתי</button>
     </section>`;
 
-  const weak = stats.filter(s => s.answered >= 3).map(s => ({ ...s, rate: pct(s.correct, s.answered) }))
-    .sort((a, b) => a.rate - b.rate).slice(0, 4);
+  // "כדאי לחזק": רק נושאים מתחת ל-65%, אותו סף שבו המשבצת במפה נצבעת כתום
+  const practiced = stats.filter(s => s.answered >= 3).map(s => ({ ...s, rate: pct(s.correct, s.answered) }));
+  const weak = practiced.filter(s => s.rate < 65).sort((a, b) => a.rate - b.rate).slice(0, 4);
   const ringPct = Math.round((done / 24) * 100);
   const C = 2 * Math.PI * 47;
 
@@ -108,6 +109,7 @@ export default async function dashboard(ctx) {
       <h3>כדאי לחזק</h3>
       ${weak.length ? `<div class="list-box">${weak.map(w => `<div class="li"><div><div class="small" style="font-weight:500">${bidi(topicName(topics, w.map_topic))}</div>
         <div class="xs muted num">${w.rate}% תשובות נכונות</div></div><a class="btn sm" href="#/bank?topic=${w.map_topic}">לתרגל</a></div>`).join('')}</div>`
+        : practiced.length ? '<p class="muted small">כל הנושאים שתרגלתם עומדים כרגע על 65% ומעלה. נושא שיירד מתחת לזה יופיע כאן.</p>'
         : '<p class="muted small">אחרי כמה שאלות ראשונות יופיעו כאן הנושאים שכדאי לחזק.</p>'}
     </div>`;
 

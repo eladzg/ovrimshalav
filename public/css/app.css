@@ -609,3 +609,4 @@ table.sched tr.is-block td { background: var(--bad-bg); }
 .t-val.done { color: var(--ok); }
 .t-val.behind { color: var(--ver); }
 .t-val.idle { color: var(--ink-3); font-weight: 400; }
+@media (max-width: 760px) { .auth .side .constellation.neural { opacity: .5; } }

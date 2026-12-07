@@ -1,5 +1,4 @@
-// פס התקדמות זוהר: קפסולה כהה, מילוי זוהר שמתמלא מימין לשמאל (RTL), ניצוצות שזורמים לכיוון הראש,
-// וראש בהיר בקצה המילוי. כל אלמנט עם data-glow="0..1" ו-data-tone="ok|done|behind|idle" מופעל לבד.
+// פס התקדמות: קפסולה כהה, מילוי עדין שמתמלא מימין לשמאל (RTL), ובתוכו נקודות חיות שזזות מעט ו"נושמות". כל אלמנט עם data-glow="0..1" ו-data-tone="ok|done|behind|idle" מופעל לבד.
 // עוצר כשלא נראה על המסך. עם "הפחתת תנועה": מילוי סטטי בלי ניצוצות.
 
 const TONES = { ok: [88, 170, 240], done: [70, 205, 140], behind: [240, 168, 70], idle: [120, 140, 165] };
@@ -60,37 +59,26 @@ class Bar {
     // המסגרת: קפסולה כהה עם קו זוהר עדין
     capsule(ctx, x, y, bw, bh);
     ctx.fillStyle = '#0D1828'; ctx.fill();
-    ctx.save(); ctx.shadowColor = rgba(c, 0.7); ctx.shadowBlur = 6;
+    ctx.save(); ctx.shadowColor = rgba(c, 0.7); ctx.shadowBlur = 3;
     ctx.strokeStyle = rgba(c, this.v ? 0.55 : 0.25); ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
     if (fw < 1) return;
     // המילוי, מימין לשמאל
     const fx = x + bw - fw;
     ctx.save(); capsule(ctx, x, y, bw, bh); ctx.clip();
     const g = ctx.createLinearGradient(x + bw, 0, fx, 0);
-    g.addColorStop(0, rgba(c, 0.18)); g.addColorStop(0.7, rgba(c, 0.38)); g.addColorStop(1, rgba(mix(c, 0.3), 0.75));
+    g.addColorStop(0, rgba(c, 0.14)); g.addColorStop(1, rgba(c, 0.3));
     ctx.fillStyle = g; ctx.fillRect(fx, y, fw, bh);
-    // הבהוב שעובר לאורך המילוי
-    if (!still) {
-      const sx = x + bw - ((t * 0.35) % 1.4) * (fw + 60) + 30;
-      const sg = ctx.createLinearGradient(sx - 30, 0, sx + 30, 0);
-      sg.addColorStop(0, rgba(c, 0)); sg.addColorStop(0.5, rgba(mix(c, 0.6), 0.25)); sg.addColorStop(1, rgba(c, 0));
-      ctx.fillStyle = sg; ctx.fillRect(Math.max(fx, sx - 30), y, 60, bh);
-    }
-    // ניצוצות: זורמים לכיוון הראש ומהבהבים
+    // נקודות חיות: כל אחת זזה מעט סביב מקומה ו"נושמת" (גודל ובהירות עולים ויורדים לאט)
     for (const p of this.parts) {
-      const px = x + bw - ((p.x + (still ? 0 : t * p.sp)) % 1) * fw;
-      const py = y + 1.5 + p.y * (bh - 3);
-      const a = (0.35 + 0.65 * Math.abs(Math.sin(t * 3 * p.sp * 10 + p.ph))) * (0.4 + 0.6 * (1 - (px - fx) / fw));
-      ctx.fillStyle = rgba(mix(c, 0.65), a);
-      ctx.beginPath(); ctx.arc(px, py, p.s * 0.75, 0, 6.283); ctx.fill();
+      const wx = still ? 0 : Math.sin(t * p.sp * 6 + p.ph) * 3;
+      const wy = still ? 0 : Math.cos(t * p.sp * 5 + p.ph * 1.3) * 1.2;
+      const px = x + bw - p.x * fw + wx;
+      const py = y + 2 + p.y * (bh - 4) + wy;
+      const br = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * (0.8 + p.sp * 4) + p.ph);
+      ctx.fillStyle = rgba(mix(c, 0.55), 0.25 + 0.6 * br);
+      ctx.beginPath(); ctx.arc(px, py, p.s * (0.55 + 0.35 * br), 0, 6.283); ctx.fill();
     }
     ctx.restore();
-    // הראש: נקודה בהירה עם הילה, בקצה המילוי
-    const hx = fx + 1, hy = y + bh / 2;
-    const pulse = still ? 1 : 0.85 + 0.15 * Math.sin(t * 4);
-    const hg = ctx.createRadialGradient(hx, hy, 0, hx, hy, bh * 1.6);
-    hg.addColorStop(0, rgba([255, 255, 255], 0.9 * pulse)); hg.addColorStop(0.25, rgba(mix(c, 0.5), 0.6 * pulse)); hg.addColorStop(1, rgba(c, 0));
-    ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(hx, hy, bh * 1.6, 0, 6.283); ctx.fill();
   }
 }
 

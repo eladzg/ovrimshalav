@@ -1,8 +1,8 @@
 // שמירת מעטפת האתר וחומרי קריאה שכבר נפתחו, לשימוש בלי חיבור
-const SHELL = 'stagea-shell-v6';
+const SHELL = 'stagea-shell-v7';
 const DATA = 'stagea-data-v1';
 const SHELL_FILES = ['./', 'index.html', 'css/app.css', 'config.js', 'manifest.webmanifest', 'icons/icon.svg',
-  'js/app.js', 'js/ui.js', 'js/offline.js', 'js/backend/supabase.js', 'js/backend/demo.js', 'js/backend/demo-usage.js', 'js/analytics.js', 'js/insights.js', 'js/schedule.js', 'js/holidays.js',
+  'js/app.js', 'js/ui.js', 'js/offline.js', 'js/backend/supabase.js', 'js/backend/demo.js', 'js/backend/demo-usage.js', 'js/analytics.js', 'js/insights.js', 'js/schedule.js', 'js/holidays.js', 'js/neural.js',
   ...['dashboard', 'sessions', 'session', 'quiz', 'result', 'practice', 'bank', 'exams', 'glossary', 'admin', 'settings', 'present', 'login', 'common', 'blocks', 'deck', 'reading', 'usage', 'cohort', 'calendar'].map(v => `js/views/${v}.js`)];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(SHELL_FILES)).then(() => self.skipWaiting())); });

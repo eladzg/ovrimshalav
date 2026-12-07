@@ -1,3 +1,4 @@
+import './neural.js';
 // כלי עזר לממשק: יצירת HTML בטוח, כיווניות, אייקונים, הודעות וחלונות
 export const LETTERS = ['א', 'ב', 'ג', 'ד'];
 
@@ -128,14 +129,9 @@ export function icon(name, size = 20) {
 }
 
 // סימן ההיכר: קונסטלציית הנושאים, עם נקודה כתומה במיקום שמשתנה לפי המפגש
+// האיור החי (רשת נוירונים): ראו neural.js. האיור מופעל לבד ברגע שהוא נכנס לדף.
 export function constellation(seed = 1) {
-  const pts = [[28, 150], [92, 104], [150, 132], [118, 40], [206, 70], [268, 96], [330, 40], [176, 178], [300, 160], [60, 22]];
-  const edges = [[0, 1], [1, 2], [1, 3], [3, 4], [2, 4], [4, 5], [5, 6], [2, 7], [5, 8], [3, 9]];
-  const hot = (seed * 7) % pts.length;
-  const lines = edges.map(([a, b]) => `<path d="M${pts[a][0]} ${pts[a][1]} L${pts[b][0]} ${pts[b][1]}"/>`).join('');
-  const dots = pts.map((p, i) => i === hot ? '' : `<circle cx="${p[0]}" cy="${p[1]}" r="${i % 3 ? 3 : 4}"/>`).join('');
-  const [hx, hy] = pts[hot];
-  return `<svg class="constellation" viewBox="0 0 360 200" aria-hidden="true"><g stroke="#8FAFCC" stroke-opacity=".45" stroke-width="1.2" fill="none">${lines}</g><g fill="#8FAFCC" fill-opacity=".7">${dots}</g><circle cx="${hx}" cy="${hy}" r="16" fill="none" stroke="#EC8C1C" stroke-opacity=".4" stroke-width="1.5"/><circle cx="${hx}" cy="${hy}" r="11" fill="#EC8C1C"/></svg>`;
+  return `<div class="constellation neural" data-neural="${Number(seed) || 1}" aria-hidden="true"></div>`;
 }
 
 export function band(rate, n) {

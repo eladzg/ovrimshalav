@@ -570,3 +570,10 @@ table.sched tr.is-block td { background: var(--bad-bg); }
   table.sched .input.sm { max-width: 150px; }
 }
 .sched tr.is-past td { color: var(--ink-3); }
+
+/* האיור החי */
+.constellation.neural { aspect-ratio: 9 / 5; pointer-events: none; }
+.constellation.neural canvas { display: block; }
+.auth .side .constellation.neural { top: 24px; left: 24px; width: calc(100% - 48px); max-width: none; aspect-ratio: auto; height: 58%; }
+.deck-title .constellation.neural { position: absolute; inset-inline-end: 0; top: 0; width: 220px; opacity: .7; }
+.present .constellation.neural { position: absolute; left: 4vw; top: 6vh; width: min(46vw, 640px); opacity: .9; }

@@ -34,9 +34,14 @@ export default async function settingsView(ctx) {
           const f = await ctx.api.mfaEnroll();
           const box = root.querySelector('[data-mfa-box]');
           box.innerHTML = `<div class="stack"><p class="small">סרקו את הקוד באפליקציית האימות, והקלידו את הקוד בן 6 הספרות שמופיע בה.</p>
-            <img src="${f.totp.qr_code}" alt="קוד QR להגדרת אימות דו-שלבי" width="180" height="180" style="background:#fff;padding:8px;border-radius:8px">
+            <img data-qr alt="קוד QR להגדרת אימות דו-שלבי" width="180" height="180" style="background:#fff;padding:8px;border-radius:8px;align-self:flex-start">
             <p class="xs muted">או הקלידו ידנית: <span class="ltr">${esc(f.totp.secret)}</span></p>
-            <div class="row"><input class="input" style="max-width:160px" inputmode="numeric" maxlength="6" data-code aria-label="קוד אימות"><button class="btn" data-verify>אישור</button></div></div>`;
+            <div class="row"><input class="input ltr" dir="ltr" style="max-width:160px" inputmode="numeric" autocomplete="one-time-code" maxlength="6" data-code aria-label="קוד אימות"><button class="btn" data-verify>אישור</button></div></div>`;
+          // Supabase מחזירה את ה-QR כ-SVG גולמי בתוך data URI, עם מירכאות שבורות. מקודדים אותו מחדש ומציבים דרך ה-DOM
+          const raw = f.totp.qr_code || '';
+          const svg = raw.startsWith('data:') ? decodeURIComponent(raw.slice(raw.indexOf(',') + 1).replace(/%(?![0-9A-Fa-f]{2})/g, '%25')) : raw;
+          box.querySelector('[data-qr]').src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+          box.querySelector('[data-code]').focus();
           box.querySelector('[data-verify]').onclick = async () => {
             try { await ctx.api.mfaVerify(f.id, box.querySelector('[data-code]').value.trim()); toast('האימות הדו-שלבי הופעל'); ctx.refresh(); }
             catch (e) { toast('הקוד שגוי. אפשר לנסות שוב.'); }

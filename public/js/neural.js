@@ -1,7 +1,8 @@
 // מוח חי: נקודות שמסודרות בצורת מוח אנושי (מבט מהצד: אונות, חריצים, מוחון וגזע מוח),
 // מחוברות לשכנים הקרובים כמו נוירונים. נוירונים יורים מעצמם, האות עובר לאורך הקשרים לשכנים,
 // וחלק מהם יורים בתורם, כך שהפעילות מתפשטת במפלים קטנים. מדי כמה שניות גל חזק עולה מגזע המוח
-// ומדליק את כל קליפת המוח: רגע של "הבנה".
+// ומדליק את כל קליפת המוח: רגע של "הבנה". המוח מסתובב לאט במרחב (תלת-ממד מדומה) ונוטה בעדינות לכיוון העכבר.
+// הקצב איטי בכוונה: האיור הוא רקע, לא משהו שמושך את העין מהטקסט.
 // עוצר כשהאיור מחוץ למסך או כשהלשונית ברקע. עם "הפחתת תנועה" מוצגת תמונה סטטית.
 
 const ORANGE = [236, 140, 28];
@@ -82,6 +83,9 @@ class Brain {
     new ResizeObserver(() => this.layout()).observe(el);
     if ('IntersectionObserver' in window) new IntersectionObserver(es => { this.visible = es[0].isIntersecting; if (this.visible) this.kick(); }).observe(el);
     document.addEventListener('visibilitychange', () => this.kick());
+    // נטייה לכיוון העכבר: יעד שהמוח מתקרב אליו לאט
+    this.mx = 0; this.my = 0; this.yaw = 0; this.pitch = 0;
+    addEventListener('pointermove', e => { this.mx = e.clientX / innerWidth - 0.5; this.my = e.clientY / innerHeight - 0.5; }, { passive: true });
     this.layout();
   }
 
@@ -98,25 +102,32 @@ class Brain {
     const pad = 0.07, iw = r.width * (1 - 2 * pad), ih = r.height * (1 - 2 * pad);
     const bh = Math.min(ih, iw / AR), bw = bh * AR, ox = (r.width - bw) / 2, oy = (r.height - bh) / 2;
     const n = Math.round(Math.min(190, Math.max(90, (bw * bh) / 650)));
-    this.nodes = brainPoints(n, R).map(([x, y, kind]) => ({
-      x: ox + x * bw, y: oy + y * bh, kind, ph: R() * 6.28, sp: 0.3 + R() * 0.5, amp: 0.6 + R() * 1.4, r: 0.8 + R() * 1.1,
-      v: 0, ref: 0,
-    }));
+    // עומק: המוח כאליפסואיד. קו המתאר במישור האמצעי, החריצים על פני השטח הקרובים, והפנים מפוזר בעומק
+    const depthAt = (u, v) => 0.42 * bw * Math.sqrt(Math.max(0, 1 - ((u - 0.5) / 0.47) ** 2 - ((v - 0.4) / 0.4) ** 2));
+    let k0 = 0;
+    const nOut = Math.round(n * 0.3);
+    this.nodes = brainPoints(n, R).map(([x, y, kind], idx) => {
+      const d = depthAt(x, y);
+      const z = kind === 'stem' ? (R() - 0.5) * 0.04 * bw : kind === 'cereb' ? (R() - 0.5) * 0.22 * bw
+        : idx < nOut ? (R() - 0.5) * 0.25 * d : (idx < nOut + Math.round(n * 0.22) ? (R() < 0.5 ? 0.85 : -0.85) * d : (R() * 2 - 1) * d);
+      return { x: ox + x * bw, y: oy + y * bh, z, kind, ph: R() * 6.28, sp: 0.15 + R() * 0.25, amp: 0.4 + R() * 0.8, r: 0.8 + R() * 1.1, v: 0, ref: 0 };
+    });
+    this.cx = ox + bw * 0.5; this.cy = oy + bh * 0.45; this.maxZ = 0.42 * bw;
     // נקודות רקע מעטות סביב המוח
     for (let k = 0; k < 16; k++) {
       const x = R() * r.width, y = R() * r.height;
-      if (!inBrain((x - ox) / bw, (y - oy) / bh)) this.nodes.push({ x, y, kind: 'bg', ph: R() * 6.28, sp: 0.3, amp: 2, r: 0.8, v: 0, ref: 0 });
+      if (!inBrain((x - ox) / bw, (y - oy) / bh)) this.nodes.push({ x, y, z: 0, kind: 'bg', ph: R() * 6.28, sp: 0.15, amp: 1.5, r: 0.8, v: 0, ref: 0 });
     }
     // קשרים: כל נוירון לשלושה-ארבעה השכנים הקרובים (לא לנקודות הרקע)
-    const N = this.nodes, maxD = bh * 0.14, edges = new Map(), adj = N.map(() => []);
+    const N = this.nodes, maxD = bh * 0.17, edges = new Map(), adj = N.map(() => []);
     N.forEach((a, i) => {
       if (a.kind === 'bg') return;
-      const near = N.map((b, j) => [j, Math.hypot(a.x - b.x, a.y - b.y)]).filter(([j, d]) => j !== i && N[j].kind !== 'bg' && d < maxD).sort((p, q) => p[1] - q[1]).slice(0, 3 + (i % 2));
+      const near = N.map((b, j) => [j, Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)]).filter(([j, d]) => j !== i && N[j].kind !== 'bg' && d < maxD).sort((p, q) => p[1] - q[1]).slice(0, 3 + (i % 2));
       near.forEach(([j, d]) => { const k = i < j ? i + '-' + j : j + '-' + i; if (!edges.has(k)) { edges.set(k, { a: Math.min(i, j), b: Math.max(i, j), d, ph: R() * 6.28 }); adj[i].push([j, d]); adj[j].push([i, d]); } });
     });
     this.edges = [...edges.values()]; this.adj = adj;
     this.stem = N.map((n, i) => i).filter(i => N[i].kind === 'stem');
-    this.pulses = []; this.nextSpont = 0; this.nextWave = 2.5; this.boostUntil = -1;
+    this.pulses = []; this.nextSpont = 0; this.nextWave = 5; this.boostUntil = -1;
     this.bw = bw; this.bh = bh;
     if (this.still) { for (let k = 0; k < 14; k++) N[Math.floor(R() * N.length)].v = 0.4 + R() * 0.6; }
     this.kick();
@@ -151,11 +162,11 @@ class Brain {
   fire(i, t, p) {
     const n = this.nodes[i];
     if (t < n.ref) return;
-    n.v = 1; n.ref = t + 0.9;
-    const speed = this.bh * 1.1;                      // כמה מהר האות עובר לאורך קשר
+    n.v = 1; n.ref = t + 2.2;
+    const speed = this.bh * 0.3;                      // כמה מהר האות עובר לאורך קשר
     for (const [j, d] of this.adj[i]) {
       if (this.pulses.length > 500) break;
-      this.pulses.push({ a: i, b: j, t0: t + Math.random() * 0.05, dur: d / speed + 0.05, p });
+      this.pulses.push({ a: i, b: j, t0: t + Math.random() * 0.3, dur: d / speed + 0.15, p });
     }
   }
 
@@ -165,36 +176,52 @@ class Brain {
     // ירי ספונטני: נוירון אקראי בקליפה
     if (t >= this.nextSpont) {
       const i = Math.floor(Math.random() * N.length);
-      if (N[i].kind !== 'bg') this.fire(i, t, 0.42);
-      this.nextSpont = t + 0.12 + Math.random() * 0.3;
+      if (N[i].kind !== 'bg') this.fire(i, t, 0.33);
+      this.nextSpont = t + 0.9 + Math.random() * 1.4;
     }
     // גל: מגזע המוח כלפי מעלה, עם סיכוי העברה גבוה
     if (t >= this.nextWave && this.stem.length) {
-      this.stem.forEach(i => this.fire(i, t, 0.9));
-      this.boostUntil = t + 1.6;
-      this.nextWave = t + 7 + Math.random() * 3;
+      this.stem.forEach(i => this.fire(i, t, 0.75));
+      this.boostUntil = t + 4;
+      this.nextWave = t + 16 + Math.random() * 6;
     }
     // אותות שהגיעו ליעד: הנוירון יורה בסבירות p
     const keep = [];
     for (const q of this.pulses) {
-      if (t >= q.t0 + q.dur) { if (Math.random() < (boost ? Math.max(q.p, 0.82) : q.p)) this.fire(q.b, t, boost ? 0.85 : q.p * 0.92); }
+      if (t >= q.t0 + q.dur) { if (Math.random() < (boost ? Math.max(q.p, 0.62) : q.p)) this.fire(q.b, t, boost ? 0.66 : q.p * 0.9); }
       else keep.push(q);
     }
     this.pulses = keep;
     // דעיכה של ההפעלה
-    const k = Math.exp(-dt / 0.45);
+    const k = Math.exp(-dt / 1.3);
     for (const n of N) n.v *= k;
   }
 
   draw(t) {
     const { ctx, w, h, base, nodes: N } = this;
     ctx.clearRect(0, 0, w, h);
-    const P = N.map(n => [n.x + Math.sin(t * n.sp + n.ph) * n.amp, n.y + Math.cos(t * n.sp * 0.8 + n.ph) * n.amp]);
+    // סיבוב איטי סביב הציר האנכי, נטייה קלה למעלה ולמטה, ותוספת לכיוון העכבר (מתקרבת בהדרגה)
+    const k = this.still ? 1 : 0.025;
+    this.yaw += ((this.still ? 0 : 0.38 * Math.sin(t * 0.09)) + this.mx * 0.7 - this.yaw) * k;
+    this.pitch += ((this.still ? 0 : 0.07 * Math.sin(t * 0.07)) + this.my * 0.35 - this.pitch) * k;
+    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), F = this.maxZ * 5;
+    const D = this.depth = new Array(N.length);
+    const P = N.map((n, i) => {
+      const bx = n.x + Math.sin(t * n.sp + n.ph) * n.amp, by = n.y + Math.cos(t * n.sp * 0.8 + n.ph) * n.amp;
+      if (n.kind === 'bg') { D[i] = 0; return [bx, by]; }
+      const dx = bx - this.cx, dy = by - this.cy;
+      const x1 = dx * cy - n.z * sy, z1 = dx * sy + n.z * cy;
+      const y1 = dy * cp - z1 * sp, z2 = dy * sp + z1 * cp;
+      const f = F / (F - z2);
+      D[i] = Math.max(-1, Math.min(1, z2 / this.maxZ));
+      return [this.cx + x1 * f, this.cy + y1 * f];
+    });
+    const shade = i => 0.5 + 0.5 * (D[i] + 1) / 2;     // מה שקרוב נראה בהיר יותר
     // הקשרים: קבועים, עמומים, ומאירים מעט כששני הקצוות פעילים
     ctx.lineWidth = 0.8;
     for (const e of this.edges) {
       const act = Math.max(N[e.a].v, N[e.b].v);
-      const a = (this.light ? 0.18 : 0.2) + 0.08 * Math.sin(t * 0.6 + e.ph) + act * 0.35;
+      const a = ((this.light ? 0.18 : 0.2) + 0.06 * Math.sin(t * 0.3 + e.ph) + act * 0.3) * Math.min(shade(e.a), shade(e.b));
       ctx.strokeStyle = act > 0.15 ? rgba(ORANGE, a * act) : rgba(base, a);
       ctx.beginPath(); ctx.moveTo(P[e.a][0], P[e.a][1]); ctx.lineTo(P[e.b][0], P[e.b][1]); ctx.stroke();
     }
@@ -204,19 +231,19 @@ class Brain {
       const f = (t - q.t0) / q.dur; if (f <= 0 || f >= 1) continue;
       const [x1, y1] = P[q.a], [x2, y2] = P[q.b];
       const x = x1 + (x2 - x1) * f, y = y1 + (y2 - y1) * f, tf = Math.max(0, f - 0.25);
-      ctx.strokeStyle = rgba(ORANGE, 0.55); ctx.lineWidth = 1.2;
+      ctx.strokeStyle = rgba(ORANGE, 0.4); ctx.lineWidth = 1.1;
       ctx.beginPath(); ctx.moveTo(x1 + (x2 - x1) * tf, y1 + (y2 - y1) * tf); ctx.lineTo(x, y); ctx.stroke();
       ctx.fillStyle = rgba([255, 214, 160], 0.9); ctx.beginPath(); ctx.arc(x, y, 1.3, 0, 6.283); ctx.fill();
     }
     // הנוירונים: נקודה בסיסית שנושמת, והילה כתומה כשהם יורים
     for (let i = 0; i < N.length; i++) {
       const n = N[i], [x, y] = P[i];
-      const tw = 0.45 + 0.3 * Math.sin(t * 1.2 * n.sp + n.ph);
-      ctx.fillStyle = rgba(base, (n.kind === 'bg' ? 0.3 : 0.85) * tw);
-      ctx.beginPath(); ctx.arc(x, y, n.r, 0, 6.283); ctx.fill();
+      const tw = 0.5 + 0.25 * Math.sin(t * 0.8 * n.sp + n.ph);
+      ctx.fillStyle = rgba(base, (n.kind === 'bg' ? 0.3 : 0.85) * tw * shade(i));
+      ctx.beginPath(); ctx.arc(x, y, n.r * (0.75 + 0.35 * shade(i)), 0, 6.283); ctx.fill();
       if (n.v > 0.05) {
         const g = ctx.createRadialGradient(x, y, 0, x, y, 3 + n.v * 7);
-        g.addColorStop(0, rgba([255, 220, 170], 0.95 * n.v)); g.addColorStop(0.35, rgba(ORANGE, 0.6 * n.v)); g.addColorStop(1, rgba(ORANGE, 0));
+        g.addColorStop(0, rgba([255, 220, 170], 0.7 * n.v)); g.addColorStop(0.35, rgba(ORANGE, 0.42 * n.v)); g.addColorStop(1, rgba(ORANGE, 0));
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 3 + n.v * 7, 0, 6.283); ctx.fill();
       }
     }

@@ -150,8 +150,11 @@ async function route() {
   } catch (e) {
     console.error(e);
     if (e.code === 'session_locked' || e.code === 'exam_locked') toast('התוכן הזה עוד לא נפתח');
-    document.getElementById('app').querySelector('.inner')?.insertAdjacentHTML('afterbegin',
-      `<div class="alert bad">משהו השתבש בטעינה. כדאי לרענן את הדף. (${esc(e.message)})</div>`);
+    const msg = `<div class="alert bad">משהו השתבש בטעינה. כדאי לרענן את הדף. (${esc(e.message)})</div>`;
+    const inner = document.getElementById('app').querySelector('.inner');
+    if (inner) inner.insertAdjacentHTML('afterbegin', msg);
+    else if (ctx.profile) shell(r.name, { main: msg, title: 'שגיאה' });   // שגיאה לפני שהמסגרת נבנתה: לא משאירים מסך ריק
+
   }
 }
 

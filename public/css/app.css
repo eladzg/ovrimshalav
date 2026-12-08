@@ -771,3 +771,7 @@ html[data-spacing="wide"] p, html[data-spacing="wide"] li, html[data-spacing="wi
 .kv dd { margin: 0; }
 .resume-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-inline-start: 4px solid var(--blue); }
 @media (max-width: 599px) { .resume-card { flex-direction: column; align-items: stretch; } }
+/* מובאה מהמקור בתוך "חשוב לבחינה" */
+.src-q { margin: 10px 0 0; padding: 8px 12px; border-inline-start: 3px solid var(--hy); background: color-mix(in srgb, var(--surface) 55%, transparent); border-radius: 6px; }
+.src-q blockquote { margin: 0; font-size: .92rem; line-height: 1.55; text-align: left; color: var(--navy); }
+.src-q figcaption { margin-top: 4px; font-size: .78rem; color: var(--ink-3); }

@@ -2,6 +2,13 @@
 import { esc, rich, bidi, icon, LETTERS } from '../ui.js';
 
 // tag: מסמן כל בלוק ב-data-b כדי שמדידת הקריאה תדע באיזו פסקה נמצאים
+// מובאה קצרה מהמקור, מילה במילה, עם הפניה מדויקת (ראו docs/CONTENT-RULES.md)
+function srcQuote(q) {
+  const t = (/^[a-z]/.test(q.quote) ? '…' : '') + q.quote + (/[.?!”"]$/.test(q.quote) ? '' : '…');
+  return `<figure class="src-q"><blockquote lang="en" dir="ltr">${esc(t)}</blockquote>
+    <figcaption>מהמקור: <bdi>${esc(q.book)}</bdi>, ${esc(q.ref)}</figcaption></figure>`;
+}
+
 export function renderBlocks(blocks = [], { tag = false } = {}) {
   return blocks.map((b, i) => { const h = renderBlock(b); return tag ? h.replace(/^<([a-z0-9]+)/i, `<$1 data-b="${i}"`) : h; }).join('');
 }
@@ -10,7 +17,7 @@ export function renderBlock(b) {
   switch (b.type) {
     case 'p': return `<p>${rich(b.text)}</p>`;
     case 'h': return `<h3>${bidi(b.text)}</h3>`;
-    case 'hy': return `<div class="hy"><span class="chip hy">חשוב לבחינה</span><div>${rich(b.text)}</div></div>`;
+    case 'hy': return `<div class="hy"><span class="chip hy">חשוב לבחינה</span><div>${rich(b.text)}${b.src ? srcQuote(b.src) : ''}</div></div>`;
     case 'note': return `<div class="alert">${rich(b.text)}</div>`;
     case 'verify': return `<div class="row" style="align-items:flex-start;flex-wrap:nowrap"><span class="chip verify">לאימות</span><span class="small">${rich(b.text)}</span></div>`;
     case 'source': return `<div class="src">${bidi(b.text)}</div>`;

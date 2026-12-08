@@ -35,12 +35,12 @@ export class DemoBackend {
     return this._allQ;
   }
   _public(q) {
-    const { correct, explanation, distractorRationale, ...rest } = q;
+    const { correct, explanation, distractorRationale, quote, ...rest } = q;
     return { id: q.id, session: q.session ?? null, exam: q.exam ?? null, ord: q.ord ?? 0, map_topic: q.mapTopic, difficulty: q.difficulty,
       stem: q.stem, options: q.options, source: q.source, verify: !!q.verify };
   }
   _fb(q) {
-    return { question_id: q.id, correct_index: q.correct, explanation: q.explanation, distractor_rationale: q.distractorRationale || {},
+    return { question_id: q.id, correct_index: q.correct, explanation: q.explanation, distractor_rationale: q.distractorRationale || {}, quote: q.quote || null,
       source: q.source, map_topic: q.mapTopic, verify: !!q.verify };
   }
   get role() { return this.s.user?.role; }

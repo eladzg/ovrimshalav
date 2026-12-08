@@ -1,5 +1,6 @@
 // מנוע המבחנים: מצב תרגול (משוב מיידי) ומצב בחינה (טיימר, סימון, הגשה)
 import { esc, rich, bidi, icon, toast, confirmBox, LETTERS, icdAttr } from '../ui.js';
+import { srcQuote } from './blocks.js';
 import { setLast, clearLast } from '../last.js';
 import { enqueue, pendingFor, isNetwork } from '../offline.js';
 import { topicName } from './common.js';
@@ -121,7 +122,7 @@ export default async function quizView(ctx, r) {
         return `<div class="feedback">
           <div class="verdict ${ok ? 'ok' : 'bad'}">${ok ? 'נכון.' : `לא נכון. התשובה הנכונה היא ${LETTERS[fb.correct_index]}'.`}</div>
           ${confNote(ok, ans[a.question_ids[idx]]?.conf)}
-          <div class="why">${rich(fb.explanation)}</div>${icdAttr([fb.explanation, fb.distractor_rationale])}
+          <div class="why">${rich(fb.explanation)}</div>${fb.quote ? srcQuote(fb.quote) : ''}${icdAttr([fb.explanation, fb.distractor_rationale])}
           ${why ? `<div class="dr">${why}</div>` : ''}
           <div class="row between xs"><span class="src">${bidi(fb.source?.book || '')}${fb.source?.chapter ? `, ${bidi(fb.source.chapter)}` : ''}</span>
             <span class="muted">${esc(topicName(ctx.topics, fb.map_topic))}</span></div>

@@ -3,7 +3,7 @@ import { esc, rich, bidi, icon, LETTERS } from '../ui.js';
 
 // tag: מסמן כל בלוק ב-data-b כדי שמדידת הקריאה תדע באיזו פסקה נמצאים
 // מובאה קצרה מהמקור, מילה במילה, עם הפניה מדויקת (ראו docs/CONTENT-RULES.md)
-function srcQuote(q) {
+export function srcQuote(q) {
   const t = (/^[a-z]/.test(q.quote) ? '…' : '') + q.quote + (/[.?!”"]$/.test(q.quote) ? '' : '…');
   return `<figure class="src-q"><blockquote lang="en" dir="ltr">${esc(t)}</blockquote>
     <figcaption>מהמקור: <bdi>${esc(q.book)}</bdi>, ${esc(q.ref)}</figcaption></figure>`;

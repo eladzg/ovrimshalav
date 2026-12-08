@@ -6,10 +6,14 @@ const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
 const RATES = [0.8, 1, 1.2, 1.5];
 const PREF = 'stagea-tts-rate';
 
+// ברירת המחדל: לא בוחרים קול, ורק מציינים שפה. כך המכשיר משתמש בקול שהמשתמש בחר בהגדרות שלו.
+// קול אחר נבחר רק אם המשתמש בחר אותו כאן במפורש
+const VOICE = 'stagea-tts-voice';
 function voices() {
   const all = synth?.getVoices() || [];
-  const pick = re => all.filter(v => re.test(v.lang)).sort((a, b) => (b.localService ? 0 : 1) - (a.localService ? 0 : 1) || (/natural|online|neural/i.test(b.name) ? 1 : 0) - (/natural|online|neural/i.test(a.name) ? 1 : 0))[0] || null;
-  return { he: pick(/^(he|iw)/i), en: pick(/^en/i) };
+  const heList = all.filter(v => /^(he|iw)/i.test(v.lang));
+  const want = localStorage.getItem(VOICE);
+  return { heList, he: (want && heList.find(v => v.name === want)) || null, en: null };
 }
 
 // טקסט של בלוק, בלי תוויות ובלי תרגילי הבדיקה העצמית
@@ -41,6 +45,7 @@ export function ttsBar() {
   return `<div class="tts" data-tts>
     <button type="button" class="btn ghost sm" data-tts-play aria-pressed="false">${icon('headphones', 16)} <span>הקראה בקול</span></button>
     <button type="button" class="btn ghost sm" data-tts-stop hidden>עצירה</button>
+    <label class="xs muted tts-rate tts-voice" hidden>קול <select data-tts-voice class="input"></select></label>
     <label class="xs muted tts-rate" hidden>מהירות <select data-tts-rate class="input">${RATES.map(r => `<option value="${r}">${r === 1 ? 'רגילה' : '×' + r}</option>`).join('')}</select></label>
     <span class="xs muted" data-tts-status aria-live="polite"></span>
   </div>`;
@@ -51,7 +56,8 @@ export function mountTts(root, { onEnd, autoStart = false } = {}) {
   const bar = root.querySelector('[data-tts]');
   if (!bar || !synth) return;
   const play = bar.querySelector('[data-tts-play]'), stop = bar.querySelector('[data-tts-stop]'), status = bar.querySelector('[data-tts-status]');
-  const rateSel = bar.querySelector('[data-tts-rate]'), rateLbl = bar.querySelector('.tts-rate');
+  const rateSel = bar.querySelector('[data-tts-rate]'), rateLbl = bar.querySelector('.tts-rate:not(.tts-voice)');
+  const voiceSel = bar.querySelector('[data-tts-voice]'), voiceLbl = bar.querySelector('.tts-voice');
   rateSel.value = String(Number(localStorage.getItem(PREF)) || 1);
   const blocks = [...root.querySelectorAll('[data-apart] [data-b]')].filter(el => !el.matches('[data-check]') && !el.closest('[data-check]'));
   let i = 0, k = 0, list = null, state = 'idle', V = null, keep = null, gen = 0, cur = null, started = false;
@@ -61,6 +67,12 @@ export function mountTts(root, { onEnd, autoStart = false } = {}) {
     play.setAttribute('aria-pressed', state === 'playing');
     play.querySelector('span').textContent = state === 'playing' ? 'השהיה' : state === 'paused' ? 'המשך הקראה' : 'הקראה בקול';
     stop.hidden = rateLbl.hidden = state === 'idle';
+    const hl = V?.heList || [];
+    voiceLbl.hidden = state === 'idle' || hl.length < 2;
+    if (!voiceLbl.hidden && voiceSel.options.length !== hl.length + 1) {
+      voiceSel.innerHTML = `<option value="">ברירת המחדל של המכשיר</option>${hl.map(v => `<option value="${v.name.replace(/"/g, '&quot;')}">${v.name.replace(/</g, '')}</option>`).join('')}`;
+      voiceSel.value = localStorage.getItem(VOICE) || '';
+    }
     status.textContent = state === 'idle' ? '' : `פסקה ${Math.min(i + 1, blocks.length)} מתוך ${blocks.length}`;
     mark();
   };
@@ -96,7 +108,7 @@ export function mountTts(root, { onEnd, autoStart = false } = {}) {
   }
   // בטלפונים: ההקראה חייבת להתחיל ישירות מהלחיצה (בלי await), ורשימת הקולות מגיעה לפעמים באיחור או ריקה.
   // לכן מדברים מיד עם lang=he-IL, והקול המדויק נבחר כשהרשימה מגיעה.
-  synth.addEventListener?.('voiceschanged', () => { V = voices(); });
+  synth.addEventListener?.('voiceschanged', () => { V = voices(); if (state !== 'idle') ui(); });
   function start() {
     V = voices();
     // מתחילים מהפסקה הראשונה שנראית על המסך
@@ -119,6 +131,7 @@ export function mountTts(root, { onEnd, autoStart = false } = {}) {
     else start();
   };
   stop.onclick = () => finish(false);
+  voiceSel.onchange = () => { voiceSel.value ? localStorage.setItem(VOICE, voiceSel.value) : localStorage.removeItem(VOICE); V = voices(); if (state === 'playing') { gen++; synth.cancel(); speakNext(); } };
   rateSel.onchange = () => { localStorage.setItem(PREF, rateSel.value); if (state === 'playing') { gen++; synth.cancel(); speakNext(); } };
   addEventListener('hashchange', () => { if (state !== 'idle') { state = 'idle'; gen++; synth.cancel(); clearInterval(keep); } }, { once: true });
   if (autoStart) start();

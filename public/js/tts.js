@@ -11,14 +11,6 @@ function voices() {
   const pick = re => all.filter(v => re.test(v.lang)).sort((a, b) => (b.localService ? 0 : 1) - (a.localService ? 0 : 1) || (/natural|online|neural/i.test(b.name) ? 1 : 0) - (/natural|online|neural/i.test(a.name) ? 1 : 0))[0] || null;
   return { he: pick(/^(he|iw)/i), en: pick(/^en/i) };
 }
-function voicesReady() {
-  return new Promise(res => {
-    if (!synth) return res();
-    if (synth.getVoices().length) return res();
-    const t = setTimeout(res, 1500);
-    synth.addEventListener('voiceschanged', () => { clearTimeout(t); res(); }, { once: true });
-  });
-}
 
 // טקסט של בלוק, בלי תוויות ובלי תרגילי הבדיקה העצמית
 function blockText(el) {
@@ -89,19 +81,25 @@ export function mountTts(root, { onEnd, autoStart = false } = {}) {
     const u = new SpeechSynthesisUtterance(c.t);
     const v = c.lang === 'en' ? V.en : V.he;
     if (v) try { u.voice = v; } catch { /* */ }
-    u.lang = c.lang === 'en' ? (V.en?.lang || 'en-US') : (V.he?.lang || 'he-IL');
+    u.lang = (c.lang === 'en' ? (V.en?.lang || 'en-US') : (V.he?.lang || 'he-IL')).replace('_', '-');
     u.rate = Number(rateSel.value) || 1;
     u.onend = () => { if (state === 'playing' && my === gen) { k++; speakNext(); } };
-    u.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled' && state === 'playing' && my === gen) { k++; speakNext(); } };
+    u.onerror = e => {
+      if (my !== gen || state !== 'playing' || e.error === 'interrupted' || e.error === 'canceled') return;
+      if (e.error === 'not-allowed') { state = 'paused'; ui(); status.textContent = 'הדפדפן מבקש לחיצה כדי להמשיך: "המשך הקראה".'; return; }
+      if (/unavailable/.test(e.error || '') && c.lang === 'he') { finish(false); status.textContent = 'במכשיר הזה אין קול בעברית. אפשר להתקין אותו בהגדרות ההקראה (טקסט לדיבור) של המכשיר, או לנסות ב-Edge.'; return; }
+      k++; speakNext();
+    };
     synth.speak(u);
   }
-  async function start() {
-    await voicesReady();
+  // בטלפונים: ההקראה חייבת להתחיל ישירות מהלחיצה (בלי await), ורשימת הקולות מגיעה לפעמים באיחור או ריקה.
+  // לכן מדברים מיד עם lang=he-IL, והקול המדויק נבחר כשהרשימה מגיעה.
+  synth.addEventListener?.('voiceschanged', () => { V = voices(); });
+  function start() {
     V = voices();
-    if (!V.he) { status.textContent = 'בדפדפן הזה אין קול בעברית. אפשר לנסות ב-Edge, ב-Safari או בטלפון.'; return; }
     // מתחילים מהפסקה הראשונה שנראית על המסך
     if (state === 'idle') { const vis = blocks.findIndex(b => b.getBoundingClientRect().bottom > 80); i = autoStart || vis < 0 ? 0 : vis; k = 0; list = null; }
-    gen++; synth.cancel(); state = 'playing'; ui();
+    gen++; if (synth.speaking || synth.pending) synth.cancel(); state = 'playing'; ui();
     blocks[i]?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     clearInterval(keep); keep = setInterval(() => { if (!document.body.contains(bar)) { finish(false); } }, 1000);
     speakNext();

@@ -11,8 +11,8 @@ const msg = e => ERR[e.message] || ERR[e.code] || e.message;
 export default async function loginView(ctx, r) {
   const mode = r.name;
   const side = `<div class="side">${constellation(3)}
-    <h1>${esc(ctx.cfg.programName || "שלב א'")}</h1>
-    <p>תוכנית ההכנה לבחינת שלב א' 2027: 24 מפגשים, תרגול בסגנון הבחינה ומבחני הדמיה.</p></div>`;
+    <h1>עוברים שלב</h1>
+    <p>פורטל למידה למתמחים ברפואה שמכין אתכם לשלב הבא</p></div>`;
 
   if (mode === 'forgot') {
     return { bare: true, title: 'שכחתי סיסמה', main: `<div class="auth">${side}<div class="form"><div class="stack" style="width:min(380px,100%)">

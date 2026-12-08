@@ -766,3 +766,6 @@ html[data-spacing="wide"] body { letter-spacing: .03em; word-spacing: .14em; }
 html[data-spacing="wide"] p, html[data-spacing="wide"] li, html[data-spacing="wide"] td { line-height: 1.95; }
 .sheet-links { display: flex; gap: 18px; padding: 10px 16px 4px; }
 .sheet-links a { color: var(--ink-3); }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; }
+.kv dt { color: var(--ink-3); }
+.kv dd { margin: 0; }

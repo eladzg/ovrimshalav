@@ -63,6 +63,7 @@ const VIEWS = {
   forgot: () => import('./views/login.js'),
   accessibility: () => import('./views/accessibility.js'),
   policies: () => import('./views/policies.js'),
+  'my-data': () => import('./views/mydata.js'),
 };
 const PUBLIC = new Set(['login', 'set-password', 'forgot', 'welcome', 'accessibility', 'policies']);
 

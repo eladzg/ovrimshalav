@@ -1,9 +1,10 @@
-import { esc, icon, toast } from '../ui.js';
+import { esc, icon, toast, confirmBox } from '../ui.js';
 import { setPref, getPref } from '../app.js';
 
 export default async function settingsView(ctx) {
   const staff = ctx.isStaff();
   const factors = await ctx.api.mfaStatus?.().catch(() => []) ?? [];
+  const delReq = await ctx.api.myDeletionRequest?.().catch(() => null);
   const theme = getPref('theme') === 'dark' ? 'dark' : 'light', text = getPref('text') ?? 'm';
   const opt = (name, v, l, cur) => `<label class="chip ${cur === v ? '' : 'gray'}" style="cursor:pointer;padding:8px 14px;font-size:.9rem"><input type="radio" name="${name}" value="${v}" ${cur === v ? 'checked' : ''}> ${l}</label>`;
   return {
@@ -25,9 +26,21 @@ export default async function settingsView(ctx) {
       </section>`}
       <section class="card stack"><h2>פרטיות</h2>
         <p class="small">נשמרים רק שם, כתובת דואר, המחזור ונתוני הלמידה, ובנוסף תיעוד כללי של השימוש במערכת לשיפור החומרים. רואים אותם רק אתם, המרצים של המחזור ואחראי התוכנית. הנתונים מאוחסנים באירופה. אפשר לבקש מהמרצה למחוק את החשבון ואת כל הנתונים. הנתונים לא מועברים למעסיק ולא משמשים להערכה מקצועית.</p><a class="small" href="#/policies">מדיניות ותנאי שימוש כלליים</a></section>
+      <section class="card stack" aria-labelledby="mydata-h"><h2 id="mydata-h">המידע שלי</h2>
+        <p class="small" style="margin:0">אפשר לראות בכל רגע את כל מה שנשמר עליכם, ולהוריד אותו כקובץ.</p>
+        <a class="btn secondary sm" href="#/my-data" style="align-self:flex-start">צפייה במידע שלי</a>
+        ${ctx.profile.is_demo ? '' : delReq ? `<div class="alert" role="status">ביקשתם למחוק את החשבון ב-${new Date(delReq.created_at).toLocaleDateString('he-IL')}. הבקשה הועברה לאחראי התוכנית ולמרצי המחזור.
+            <button type="button" class="btn ghost sm" data-cancel-del style="margin-inline-start:8px">ביטול הבקשה</button></div>`
+          : `<button type="button" class="btn ghost sm" data-del-req style="align-self:flex-start">בקשה למחיקת החשבון וכל הנתונים</button>`}
+      </section>
       <section class="card stack"><h2>התקנה כאפליקציה</h2>
         <p class="small">בטלפון או בטאבלט: בתפריט הדפדפן בוחרים "הוספה למסך הבית". חומרי קריאה שכבר נפתחו יהיו זמינים גם בלי חיבור.</p></section>`,
     mount(root) {
+      root.querySelector('[data-del-req]')?.addEventListener('click', async () => {
+        if (!(await confirmBox('לבקש למחוק את החשבון ואת כל הנתונים (תשובות, התקדמות, תוצאות)? הבקשה תועבר לאחראי התוכנית ולמרצי המחזור. אחרי המחיקה אי אפשר לשחזר.', { ok: 'שליחת הבקשה', danger: true }))) return;
+        try { await ctx.api.requestDeletion(); toast('הבקשה נשלחה'); ctx.refresh(); } catch (e) { toast('השליחה נכשלה: ' + (e.code || e.message)); }
+      });
+      root.querySelector('[data-cancel-del]')?.addEventListener('click', async () => { await ctx.api.cancelDeletion(); toast('הבקשה בוטלה'); ctx.refresh(); });
       root.querySelector('[data-a11y]').onclick = async () => (await import('../a11y.js')).openA11y();
       document.addEventListener('a11y-change', () => ctx.refresh(), { once: true });
       root.querySelectorAll('input[name=theme]').forEach(i => i.onchange = () => { setPref('theme', i.value); ctx.refresh(); });

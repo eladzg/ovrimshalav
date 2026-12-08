@@ -129,6 +129,10 @@ export class SupabaseBackend {
     return this._sel(this.sb.from('cohorts').select('id, name, meet_weekday, meet_start, meet_end, meet_location, cal_token').eq('id', cid).maybeSingle());
   }
   async getCohortSchedule(cid) { return this._schedule(cid); }
+  myData() { return this._rpc('my_data'); }
+  async myDeletionRequest() { return (await this._sel(this.sb.from('data_requests').select('status, created_at').eq('user_id', this.uid).eq('status', 'open')))[0] || null; }
+  requestDeletion(note = '') { return this._rpc('request_deletion', { p_note: note }); }
+  cancelDeletion() { return this._rpc('cancel_deletion_request'); }
   setExamTime(userId, pct) { return this._rpc('set_exam_time', { p_user: userId, p_pct: pct }); }
   jitBrief(cid, num, limit = 3) { return this._rpc('jit_brief', { p_cohort: cid, p_num: num, p_limit: limit }); }
   saveCohortSchedule(cid, settings, rows) { return this._rpc('save_cohort_schedule', { p_cohort: cid, p_settings: settings, p_rows: rows }); }

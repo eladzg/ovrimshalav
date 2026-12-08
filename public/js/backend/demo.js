@@ -422,6 +422,19 @@ export class DemoBackend {
   async lecturers() { return [{ id: 'demo-user', full_name: this.s.user?.full_name, email: this.s.user?.email, role: this.role, activated_at: new Date().toISOString() }, { id: 'demo-lec2', full_name: 'ד"ר מרצה לדוגמה', email: 'lecturer2@example.com', role: 'lecturer', activated_at: null }]; }
   async cohortLecturers() { return [{ cohort_id: 'demo', lecturer_id: 'demo-user' }]; }
   async assignLecturer() {}
+  async myData() {
+    const u = this.s.user || {};
+    return { exported_at: new Date().toISOString(), profile: { full_name: u.full_name, email: u.email, role: u.role },
+      attempts: Object.values(this.s.attempts).map(({ question_ids, ...a }) => a),
+      answers: Object.entries(this.s.answers).flatMap(([aid, m]) => Object.entries(m).map(([qid, x]) => ({ question_id: qid, ...x }))),
+      review_queue: Object.entries(this.s.review || {}).map(([qid, r]) => ({ question_id: qid, ...r })),
+      reading_progress: Object.entries(this.s.reading || {}).flatMap(([num, parts]) => parts.map(part => ({ session: Number(num), part }))),
+      bookmarks: this.s.bookmarks, usage_events: (this.s.events || []).filter(e => e.user_id === 'demo-user'),
+      ask_questions: [], requests: this.s.delReq ? [this.s.delReq] : [] };
+  }
+  async myDeletionRequest() { return this.s.delReq?.status === 'open' ? this.s.delReq : null; }
+  async requestDeletion() { this.s.delReq ||= { kind: 'delete', status: 'open', created_at: new Date().toISOString() }; this.s.delReq.status = 'open'; this._save(); return this.s.delReq; }
+  async cancelDeletion() { if (this.s.delReq) this.s.delReq.status = 'cancelled'; this._save(); }
   async setExamTime(userId, pct) { (this.s.examTime ||= {})[userId] = pct; this._save(); return pct; }
   async manage(action, payload) {
     const link = () => `${location.origin}${location.pathname}#demo-link-${uid()}`;

@@ -75,13 +75,15 @@ async function people(ctx, cid, cohorts = []) {
   const cname = cohorts.find(c => c.id === cid)?.name || '';
   const rows = await api.cohortOverview(cid);
   const [sessions, exams] = await Promise.all([api.getSessions(), api.getExams()]);
-  const status = p => p.disabled ? '<span class="chip gray">הגישה הושבתה</span>' : p.activated_at ? '<span class="chip ok">פעיל</span>' : '<span class="chip">הוזמן, עוד לא נכנס</span>';
+  const delReqs = rows.filter(p => p.delete_requested_at);
+  const status = p => p.delete_requested_at ? '<span class="chip bad">ביקש מחיקה</span>' : p.disabled ? '<span class="chip gray">הגישה הושבתה</span>' : p.activated_at ? '<span class="chip ok">פעיל</span>' : '<span class="chip">הוזמן, עוד לא נכנס</span>';
   const html = `
     <div class="row between">
       <p class="muted small" style="margin:0">${rows.length} מתמחים במחזור <strong>${esc(cname)}</strong>${cohorts.length > 1 ? ' · מחליפים מחזור בבחירה למעלה' : ''}</p>
       <div class="row"><button class="btn sm ghost" data-export>${icon('download', 16)} ייצוא ל-Excel</button>
       <button class="btn" data-add>${icon('admin', 18)} הוספת מתמחה</button></div>
     </div>
+    ${delReqs.length ? `<div class="alert bad" role="status"><strong>בקשות מחיקה:</strong> ${delReqs.map(p => esc(p.full_name)).join(', ')}. כדי למחוק, לוחצים "עוד" בשורה של המתמחה ואז "מחיקת החשבון וכל הנתונים".</div>` : ''}
     <section class="card tight">
       ${rows.length ? `<div class="table-wrap"><table class="data"><thead><tr><th>שם</th><th>מצב</th><th>כניסה אחרונה</th><th>שאלות</th><th>מבחני הדמיה</th><th></th></tr></thead><tbody>
       ${rows.map(p => `<tr><td><strong>${esc(p.full_name)}</strong><div class="xs muted ltr">${esc(p.email)}</div></td><td>${status(p)}</td>

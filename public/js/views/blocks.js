@@ -63,6 +63,9 @@ function check(b) {
 
 // אירועים: היפוך כרטיסים ושאלות שליפה בתוך הטקסט (שאלות לימוד בלבד, לא חלק מהמאגר)
 export function wireBlocks(root) {
+  // המאזין מוצמד פעם אחת בלבד לכל אלמנט (‎#app נשאר בין עמודים, ובלי זה כרטיס היה מתהפך פעמיים)
+  if (root.dataset.blocksWired) return;
+  root.dataset.blocksWired = '1';
   root.addEventListener('click', e => {
     const f = e.target.closest('[data-flip]');
     if (f) { f.setAttribute('aria-pressed', f.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); return; }

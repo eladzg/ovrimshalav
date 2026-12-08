@@ -54,7 +54,7 @@ export function mountTts(root, { onEnd, autoStart = false } = {}) {
   const rateSel = bar.querySelector('[data-tts-rate]'), rateLbl = bar.querySelector('.tts-rate');
   rateSel.value = String(Number(localStorage.getItem(PREF)) || 1);
   const blocks = [...root.querySelectorAll('[data-apart] [data-b]')].filter(el => !el.matches('[data-check]') && !el.closest('[data-check]'));
-  let i = 0, k = 0, list = null, state = 'idle', V = null, keep = null, gen = 0;
+  let i = 0, k = 0, list = null, state = 'idle', V = null, keep = null, gen = 0, cur = null, started = false;
 
   const mark = () => { blocks.forEach(b => b.classList.remove('tts-on')); if (state !== 'idle' && blocks[i]) blocks[i].classList.add('tts-on'); };
   const ui = () => {
@@ -90,6 +90,8 @@ export function mountTts(root, { onEnd, autoStart = false } = {}) {
       if (/unavailable/.test(e.error || '') && c.lang === 'he') { finish(false); status.textContent = 'במכשיר הזה אין קול בעברית. אפשר להתקין אותו בהגדרות ההקראה (טקסט לדיבור) של המכשיר, או לנסות ב-Edge.'; return; }
       k++; speakNext();
     };
+    u.onstart = () => { started = true; };
+    cur = u;   // שומרים הפניה: בספארי קטע שאין אליו הפניה נמחק באמצע, וההקראה נעצרת
     synth.speak(u);
   }
   // בטלפונים: ההקראה חייבת להתחיל ישירות מהלחיצה (בלי await), ורשימת הקולות מגיעה לפעמים באיחור או ריקה.
@@ -102,7 +104,15 @@ export function mountTts(root, { onEnd, autoStart = false } = {}) {
     gen++; if (synth.speaking || synth.pending) synth.cancel(); state = 'playing'; ui();
     blocks[i]?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     clearInterval(keep); keep = setInterval(() => { if (!document.body.contains(bar)) { finish(false); } }, 1000);
+    started = false;
     speakNext();
+    // אם אחרי כמה שניות לא התחיל דיבור: באייפון זה לרוב המתג הצדדי במצב שקט
+    const myGen = gen;
+    setTimeout(() => {
+      if (state === 'playing' && !started && myGen <= gen) status.textContent = /iPhone|iPad|iPod/.test(navigator.userAgent)
+        ? 'לא נשמע כלום? באייפון ההקראה מושתקת כשהמתג בצד הטלפון במצב שקט. מעבירים את המתג למצב צלצול ומגבירים את עוצמת הקול.'
+        : 'לא נשמע כלום? כדאי לבדוק את עוצמת הקול ושמותקן קול בעברית בהגדרות ההקראה של המכשיר.';
+    }, 3000);
   }
   play.onclick = () => {
     if (state === 'playing') { state = 'paused'; gen++; synth.cancel(); ui(); }   // השהיה: עוצרים ושומרים את המקום (pause לא אמין בטלפונים)

@@ -62,7 +62,13 @@ export function mountTts(root, { onEnd, autoStart = false } = {}) {
   const blocks = [...root.querySelectorAll('[data-apart] [data-b]')].filter(el => !el.matches('[data-check]') && !el.closest('[data-check]'));
   let i = 0, k = 0, list = null, state = 'idle', V = null, keep = null, gen = 0, cur = null, started = false, lastErr = '';
   // מצב אבחון: מוסיפים ?ttsdebug לכתובת, ומתחת לכפתור מופיע מה הדפדפן מוסר על הקולות
-  const dbg = /ttsdebug/.test(location.hash) ? bar.appendChild(Object.assign(document.createElement('div'), { className: 'xs muted', dir: 'rtl' })) : null;
+  const dbg = /ttsdebug/.test(location.hash) ? bar.appendChild(Object.assign(document.createElement('div'), { className: 'xs', dir: 'rtl', style: 'flex-basis:100%;background:var(--ice);padding:6px 8px;border-radius:6px' })) : null;
+  const showDbg = () => {
+    if (!dbg) return;
+    const all = synth.getVoices(), he = all.filter(v => /^(he|iw)/i.test(v.lang));
+    dbg.textContent = `אבחון (גרסה 3) · מצב: ${state} · התחיל לדבר: ${started ? 'כן' : 'לא'} · קולות: ${all.length} · בעברית: ${he.map(v => v.name + ' (' + v.lang + ')').join(', ') || 'אין'} · שפות: ${[...new Set(all.map(v => v.lang))].slice(0, 10).join(' ')} · שגיאה: ${lastErr || 'אין'}`;
+  };
+  if (dbg) { showDbg(); setInterval(() => document.body.contains(dbg) && showDbg(), 1000); }
 
   const mark = () => { blocks.forEach(b => b.classList.remove('tts-on')); if (state !== 'idle' && blocks[i]) blocks[i].classList.add('tts-on'); };
   const ui = () => {
@@ -122,7 +128,7 @@ export function mountTts(root, { onEnd, autoStart = false } = {}) {
     clearInterval(keep); keep = setInterval(() => {
       if (!document.body.contains(bar)) return finish(false);
       const n = (V?.heList || []).length; V = voices(); if (V.heList.length !== n) ui();
-      if (dbg) { const all = synth.getVoices(); dbg.textContent = `קולות: ${all.length} · בעברית: ${V.heList.map(v => v.name + ' (' + v.lang + ')').join(', ') || 'אין'} · שפות: ${[...new Set(all.map(v => v.lang))].slice(0, 12).join(' ')} · נבחר: ${V.he?.name || 'אוטומטי'} · שגיאה: ${lastErr || 'אין'}`; }
+      showDbg();
     }, 1000);
     started = false;
     speakNext();

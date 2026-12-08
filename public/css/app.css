@@ -738,10 +738,10 @@ label.row { max-width: 100%; flex-wrap: wrap; }
 .icd-attr a { color: inherit; }
 .present .icd-attr { color: #A9B3C2; font-size: .9rem; }
 /* כפתור הנגישות ותפריט ההתאמות */
-.a11y-fab { position: fixed; z-index: 40; inset-inline-end: 0; top: 50%; transform: translateY(-50%); width: 40px; height: 44px; display: grid; place-items: center;
-  background: var(--navy); color: #fff; border: 0; border-start-end-radius: 0; border-end-end-radius: 0; border-start-start-radius: 8px; border-end-start-radius: 8px; cursor: pointer; }
-.a11y-fab:hover { background: var(--blue); }
-[data-theme="dark"] .a11y-fab { background: var(--ice-2); color: var(--navy); }
+.a11y-fab { position: fixed; z-index: 40; inset-inline-end: 0; bottom: 84px; width: 36px; height: 40px; display: grid; place-items: center;
+  background: var(--surface); color: var(--ink-3); border: 1px solid var(--line); border-inline-end: 0; border-start-end-radius: 0; border-end-end-radius: 0; border-start-start-radius: 8px; border-end-start-radius: 8px; cursor: pointer; }
+.a11y-fab:hover { color: var(--blue); background: var(--ice); }
+@media (max-width: 599px) { .a11y-fab { bottom: calc(128px + env(safe-area-inset-bottom)); } }
 .present ~ .a11y-fab, body:has(.present) .a11y-fab { display: none; }
 @media print { .a11y-fab { display: none; } }
 .a11y-modal { width: min(460px, 100%); }

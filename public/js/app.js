@@ -62,8 +62,9 @@ const VIEWS = {
   welcome: () => import('./views/login.js'),
   forgot: () => import('./views/login.js'),
   accessibility: () => import('./views/accessibility.js'),
+  policies: () => import('./views/policies.js'),
 };
-const PUBLIC = new Set(['login', 'set-password', 'forgot', 'welcome', 'accessibility']);
+const PUBLIC = new Set(['login', 'set-password', 'forgot', 'welcome', 'accessibility', 'policies']);
 
 function parse() {
   const h = location.hash.replace(/^#\/?/, '');
@@ -96,6 +97,7 @@ function navHtml(active, due) {
     <div class="nav-group">
       ${item(['settings', 'settings', 'הגדרות'])}
       <button class="item logout" data-logout title="יציאה">${icon('logout')}<span class="txt">יציאה</span></button>
+      <a class="a11y-link txt" href="#/policies">מדיניות ותנאי שימוש כלליים</a>
       <a class="a11y-link txt" href="#/accessibility">הצהרת נגישות</a>
     </div></nav>`;
 }
@@ -127,7 +129,7 @@ function bottomNavHtml(active, due) {
   <div class="sheet" id="more-sheet" role="dialog" aria-label="עוד" hidden>
     ${more.map(([p, ic, l]) => `<a class="sheet-item" href="#/${p}"${isCur(p) ? ' aria-current="page"' : ''}>${icon(ic)}<span>${l}</span></a>`).join('')}
     <button type="button" class="sheet-item logout" data-logout>${icon('logout')}<span>יציאה</span></button>
-    <a class="sheet-item small" href="#/accessibility"><span>הצהרת נגישות</span></a>
+    <div class="sheet-links small"><a href="#/policies">מדיניות ותנאי שימוש כלליים</a><a href="#/accessibility">הצהרת נגישות</a></div>
   </div>`;
 }
 
@@ -167,7 +169,7 @@ async function route() {
   const loader = VIEWS[r.name];
   if (!loader) return ctx.go('');
 
-  if (r.name === 'accessibility' && !ctx.profile) await loadSession().catch(() => false);
+  if ((r.name === 'accessibility' || r.name === 'policies') && !ctx.profile) await loadSession().catch(() => false);
   if (!PUBLIC.has(r.name) && !ctx.profile) {
     const ok = await loadSession();
     if (!ok) return ctx.go('login');
@@ -230,12 +232,13 @@ async function loadSession() {
 }
 ctx.reloadSession = async () => { ctx.profile = null; return loadSession(); };
 
-const PRIVACY_VERSION = '2026-12-07';   // שינוי בנוסח ההודעה מציג אותה שוב לכולם
+const PRIVACY_VERSION = '2026-12-08';   // שינוי בנוסח ההודעה מציג אותה שוב לכולם
 function privacyNotice() {
   modal(`<h2>ברוכים הבאים</h2>
     <p><strong>מה נשמר:</strong> השם, כתובת הדואר והתשובות שלך. ככה האתר יודע אילו שאלות להחזיר לך לחזרה ובאילו נושאים כדאי להתחזק.</p>
     <p>בנוסף, המערכת מתעדת באופן כללי את השימוש בה, כדי לשפר את החומרים ואת המפגשים.</p>
-    <p class="small muted">הנתונים נשמרים בשרת באירופה. אפשר לבקש מהמרצה למחוק אותם בכל שלב.</p>
+    <p>הנתונים לא מועברים למעסיק ולא משמשים להערכה מקצועית שלכם.</p>
+    <p class="small muted">הנתונים נשמרים בשרת באירופה. אפשר לבקש למחוק אותם בכל שלב. הפרטים המלאים: <a href="#/policies" data-close>מדיניות ותנאי שימוש</a>.</p>
     <button class="btn" data-ack autofocus>הבנתי</button>`, {
     label: 'הודעת פרטיות',
     onMount: (m, close) => m.querySelector('[data-ack]').onclick = async () => { await api.ackPrivacy(); ctx.profile.privacy_ack_at = new Date().toISOString(); close(); },

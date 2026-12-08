@@ -52,7 +52,7 @@ export function askPanel(ctx, { num = null, title = '' } = {}) {
         <button class="btn" data-send>לשאול ${icon('play', 16)}</button>
       </form>
       ${ctx.profile?.is_demo ? '<p class="small ask-demo">במצב התנסות אפשר לשאול שאלה אחת.</p>' : ''}
-      <p class="xs muted ask-foot" data-foot>השאלות נשלחות לשירות AI חיצוני, ולכן לא כותבים בהן פרטים מזהים של מטופלים. התשובות יכולות לטעות; הקישורים לחומר הם המקור הקובע.${ctx.api.demo ? ' במצב הדגמה מוצגות רק הפסקאות שהתאימו לחיפוש.' : ''}</p>
+      <p class="xs muted ask-foot" data-foot>לצורכי לימוד בלבד, לא לקבלת החלטות טיפוליות. השאלות נשלחות לשירות AI חיצוני, ולכן לא כותבים בהן פרטים מזהים של מטופלים. התשובות יכולות לטעות; הקישורים לחומר הם המקור הקובע.${ctx.api.demo ? ' במצב הדגמה מוצגות רק הפסקאות שהתאימו לחיפוש.' : ''}</p>
     </div>`;
 
   function mount(root) {

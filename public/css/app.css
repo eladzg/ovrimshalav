@@ -764,3 +764,5 @@ html[data-links="underline"] a { text-decoration: underline !important; text-und
 html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 html[data-spacing="wide"] body { letter-spacing: .03em; word-spacing: .14em; }
 html[data-spacing="wide"] p, html[data-spacing="wide"] li, html[data-spacing="wide"] td { line-height: 1.95; }
+.sheet-links { display: flex; gap: 18px; padding: 10px 16px 4px; }
+.sheet-links a { color: var(--ink-3); }

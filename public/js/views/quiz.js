@@ -1,5 +1,6 @@
 // מנוע המבחנים: מצב תרגול (משוב מיידי) ומצב בחינה (טיימר, סימון, הגשה)
 import { esc, rich, bidi, icon, toast, confirmBox, LETTERS, icdAttr } from '../ui.js';
+import { setLast, clearLast } from '../last.js';
 import { enqueue, pendingFor, isNetwork } from '../offline.js';
 import { topicName } from './common.js';
 import { setDue } from '../app.js';
@@ -129,6 +130,7 @@ export default async function quizView(ctx, r) {
       }
 
       function renderQ() {
+        setLast({ kind: 'quiz', href: '#/quiz/' + id, label: title, sub: `ענית על ${a.question_ids.filter(q => ans[q]?.choice != null).length} מתוך ${n}` }, { force: true });
         const qid = a.question_ids[idx]; const q = qs[qid]; const x = ans[qid] || {};
         const answered = !exam && x.choice != null;
         const fb = x.fb;
@@ -234,6 +236,7 @@ export default async function quizView(ctx, r) {
         } else emitAnswered(false);
         flush();
         ctx.api.summary().then(s => setDue(s.review_due)).catch(() => {});
+        clearLast('#/quiz/' + id);
         ctx.go('result/' + id);
       }
 

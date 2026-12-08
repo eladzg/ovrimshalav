@@ -1,5 +1,6 @@
 // "המפגש": חומר המפגש כמצגת עם שקפים, מעבר בחיצים ומסך מלא. יש גם תצוגה של דף אחד רציף.
 import { sessionWhen } from './calendar.js';
+import { setLast } from '../last.js';
 import { esc, bidi, rich, icon, constellation, icdAttr } from '../ui.js';
 import { renderBlocks, wireBlocks } from './blocks.js';
 import { markLearned, fmtShort } from './common.js';
@@ -40,12 +41,12 @@ export function buildSlides(s, learn) {
   return slides;
 }
 
-export function deckTab(ctx, s, learn, view) {
+export function deckTab(ctx, s, learn, view, startAt = null) {
   if (view === 'page') return pageView(s, learn);
   const sections = learn.sections || [];
   const slides = buildSlides(s, learn);
   const KEY = `stagea-deck-${s.num}`;
-  let i = Math.min(Number(sessionStorage.getItem(KEY)) || 0, slides.length - 1);
+  let i = Math.min(startAt != null && startAt !== '' ? Number(startAt) || 0 : Number(sessionStorage.getItem(KEY)) || 0, slides.length - 1);
 
   const slideHtml = x => {
     if (x.kind === 'title') return `<div class="deck-title">${constellation(s.num)}
@@ -106,6 +107,7 @@ export function deckTab(ctx, s, learn, view) {
         deck.querySelector('[data-prev]').disabled = i === 0;
         deck.querySelector('[data-next]').disabled = i === slides.length - 1;
         sessionStorage.setItem(KEY, i);
+        if (i > 0) setLast({ kind: 'deck', num: s.num, href: `#/session/${s.num}/learn?s=${i}`, label: `השקפים של מפגש ${s.num}`, sub: `שקף ${i + 1} מתוך ${slides.length}` }, { force: true });
         if (x.kind === 'end') markLearned(s.num);
         if (focus) slideEl.focus({ preventScroll: true });
       };

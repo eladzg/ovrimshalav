@@ -36,7 +36,7 @@ export default async function sessionView(ctx, r) {
 
   let body = '', mount = () => {};
   if (tab === 'prep') ({ body, mount } = await readingTab(ctx, s, r.params[2] && decodeURIComponent(r.params[2]), r.query.get('b')));
-  else if (tab === 'learn') ({ body, mount } = deckTab(ctx, s, content.learn, r.query.get('view')));
+  else if (tab === 'learn') ({ body, mount } = deckTab(ctx, s, content.learn, r.query.get('view'), r.query.get('s')));
   else if (tab === 'practice') ({ body, mount } = await practiceTab(ctx, s));
   else if (tab === 'listen') ({ body, mount } = await (await import('./podcast.js')).podcastTab(ctx, s));
   else if (tab === 'discussion') ({ body, mount } = discussionTab(content.discussion));

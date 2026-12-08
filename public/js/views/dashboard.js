@@ -3,6 +3,7 @@ import { esc, icon, constellation, heatmap, pct, initials, bidi } from '../ui.js
 import { nextSession, topicName, fmtShort, learnedSet, dailyPlan, dailyDoneToday } from './common.js';
 import { sessionWhen, hasSchedule, wireCalendar } from './calendar.js';
 import { taskGauges } from './tasks.js';
+import { getLast, fromEvents, pickLast } from '../last.js';
 
 const SEEN = 'stagea-howto-seen';
 
@@ -57,11 +58,30 @@ export default async function dashboard(ctx) {
   // "כדאי לחזק": רק נושאים מתחת ל-65%, אותו סף שבו המשבצת במפה נצבעת כתום
   const practiced = stats.filter(s => s.answered >= 3).map(s => ({ ...s, rate: pct(s.correct, s.answered) }));
   const weak = practiced.filter(s => s.rate < 65).sort((a, b) => a.rate - b.rate).slice(0, 4);
+  // "להמשיך מאיפה שעצרתם": הפעולה האחרונה בדפדפן הזה, ואם אין או שהיא ישנה, גם מהשרת (מכשיר אחר)
+  const local = getLast();
+  let server = null;
+  if (!local || Date.now() - new Date(local.at) > 6 * 3600000) {
+    const since = local?.at || new Date(Date.now() - 21 * 86400000).toISOString();
+    server = fromEvents(await api.getEvents({ user: api.uid, since, kinds: ['read', 'slide', 'q', 'time'] }).catch(() => []), sessions);
+  }
+  const last = pickLast(local, server);
+  const resume = last && Date.now() - new Date(last.at) < 21 * 86400000 ? `
+    <section class="card resume-card" aria-labelledby="resume-h">
+      <div class="stack" style="gap:2px;min-width:0">
+        <h2 id="resume-h" class="xs muted" style="margin:0;font-weight:500">להמשיך מאיפה שעצרתם · ${ago(last.at)}</h2>
+        <div style="font-weight:600">${esc(last.label)}</div>
+        ${last.sub ? `<div class="small muted">${bidi(last.sub)}</div>` : ''}
+      </div>
+      <a class="btn" href="${esc(last.href)}" style="flex:none">להמשיך ${icon('play', 16)}</a>
+    </section>` : '';
+
   const ringPct = Math.round((done / 24) * 100);
   const C = 2 * Math.PI * 47;
 
   const main = `
     <h1 style="font-size:clamp(1.5rem,1.2rem + 1vw,2rem)">${greet()}${profile.full_name ? ', ' + esc(profile.full_name) : ''}</h1>
+    ${resume}
     ${howto}
     <section class="card stack" aria-labelledby="today-h">
       <h2 id="today-h">מה עושים היום?</h2>
@@ -122,6 +142,16 @@ export default async function dashboard(ctx) {
       });
     },
   };
+}
+function ago(at) {
+  const d = new Date(at), m = Math.round((Date.now() - d) / 60000);
+  if (m < 2) return 'עכשיו';
+  if (m < 60) return `לפני ${m} דקות`;
+  const t = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const day = x => new Date(x).toDateString();
+  if (day(d) === day(Date.now())) return `היום ב-${t}`;
+  if (day(d) === day(Date.now() - 86400000)) return `אתמול ב-${t}`;
+  return `לפני ${Math.round(m / 1440)} ימים`;
 }
 function greet() {
   const h = new Date().getHours();

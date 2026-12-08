@@ -3,6 +3,7 @@ import { esc, bidi, icon, toast, icdAttr } from '../ui.js';
 import { renderBlocks, wireBlocks } from './blocks.js';
 import { markLearned } from './common.js';
 import { trackReading } from '../analytics.js';
+import { setLast } from '../last.js';
 
 // המקום האחרון בקריאה: נשמר בדפדפן בזמן הגלילה, ומושווה למדידת הקריאה בשרת (כדי להמשיך גם ממכשיר אחר)
 const POS_KEY = n => 'stagea-pos-' + n;
@@ -108,7 +109,9 @@ export async function readingTab(ctx, s, partId, focusB = null) {
         const line = innerHeight * 0.3; let hit = null;
         for (const el of root.querySelectorAll('[data-apart] [data-b]')) { if (el.getBoundingClientRect().top <= line) hit = el; else break; }
         if (!hit) return;
-        try { localStorage.setItem(POS_KEY(s.num), JSON.stringify({ part: hit.closest('[data-apart]').dataset.apart, b: Number(hit.dataset.b), at: new Date().toISOString() })); } catch { /* */ }
+        const pid = hit.closest('[data-apart]').dataset.apart, b = Number(hit.dataset.b);
+        try { localStorage.setItem(POS_KEY(s.num), JSON.stringify({ part: pid, b, at: new Date().toISOString() })); } catch { /* */ }
+        setLast({ kind: 'read', num: s.num, href: `${url(pid)}?b=${b}`, label: `קריאה לפני מפגש ${s.num}`, sub: parts.find(p => p.id === pid)?.title || '' });
       };
       window.addEventListener('scroll', onScroll, { passive: true });
       const tocEl = root.querySelector('[data-toc]');

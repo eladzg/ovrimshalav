@@ -769,3 +769,5 @@ html[data-spacing="wide"] p, html[data-spacing="wide"] li, html[data-spacing="wi
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; }
 .kv dt { color: var(--ink-3); }
 .kv dd { margin: 0; }
+.resume-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-inline-start: 4px solid var(--blue); }
+@media (max-width: 599px) { .resume-card { flex-direction: column; align-items: stretch; } }

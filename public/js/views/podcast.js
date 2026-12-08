@@ -3,6 +3,7 @@
 // הקבצים יושבים באתר עצמו (public/audio), והרשימה ב-public/audio/podcasts.json.
 import { esc, bidi, icon } from '../ui.js';
 import { addFlusher, track } from '../analytics.js';
+import { setLast, clearLast } from '../last.js';
 
 const SPEEDS = [1, 1.25, 1.5, 1.75, 2];
 const KEY = n => 'stagea-pod-' + n;
@@ -61,7 +62,11 @@ export async function podcastTab(ctx, s) {
       const a = root.querySelector('audio'), seek = root.querySelector('[data-seek]'), play = root.querySelector('[data-play]');
       const cur = root.querySelector('[data-cur]'), left = root.querySelector('[data-left]'), sp = root.querySelector('[data-speed]');
       let st = { pos: 0, rate: 1, done: false, ...saved };
-      const save = () => localStorage.setItem(KEY(s.num), JSON.stringify(st));
+      const save = () => {
+        localStorage.setItem(KEY(s.num), JSON.stringify(st));
+        if (st.done) clearLast(`#/session/${s.num}/listen`);
+        else if (st.pos > 5) setLast({ kind: 'listen', num: s.num, href: `#/session/${s.num}/listen`, label: `הפודקאסט של מפגש ${s.num}`, sub: `עצרתם ב-${fmt(st.pos)} מתוך ${fmt(pod.sec)}` }, { force: true });
+      };
       a.playbackRate = st.rate;
       a.addEventListener('loadedmetadata', () => { if (st.pos && st.pos < a.duration - 5) a.currentTime = st.pos; seek.max = Math.floor(a.duration); });
       const icoPlay = () => { play.innerHTML = icon(a.paused ? 'play' : 'pause', 28); play.setAttribute('aria-label', a.paused ? 'נגינה' : 'השהיה'); };

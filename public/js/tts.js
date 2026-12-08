@@ -125,6 +125,8 @@ export function mountTts(root, { onEnd, autoStart = false } = {}) {
     // אם אחרי כמה שניות לא התחיל דיבור: באייפון זה לרוב המתג הצדדי במצב שקט
     const myGen = gen;
     setTimeout(() => {
+      if (state === 'playing' && started && !(V?.heList || []).length && /CriOS|FxiOS|EdgiOS/.test(navigator.userAgent))
+        status.textContent = 'בדפדפן הזה באייפון אי אפשר לבחור קול, ולכן ההקראה בקול הבסיסי. ב-Safari אפשר לבחור קול.';
       if (state === 'playing' && !started && myGen <= gen) status.textContent = /iPhone|iPad|iPod/.test(navigator.userAgent)
         ? 'לא נשמע כלום? באייפון ההקראה מושתקת כשהמתג בצד הטלפון במצב שקט. מעבירים את המתג למצב צלצול ומגבירים את עוצמת הקול.'
         : 'לא נשמע כלום? כדאי לבדוק את עוצמת הקול ושמותקן קול בעברית בהגדרות ההקראה של המכשיר.';

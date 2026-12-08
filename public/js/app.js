@@ -2,6 +2,7 @@
 import { esc, icon, toast, modal } from './ui.js';
 import { flushQueue, queueSize } from './offline.js';
 import { initAnalytics, setArea } from './analytics.js';
+import { mountA11yButton } from './a11y.js';
 
 const cfg = window.APP_CONFIG || {};
 let api;
@@ -19,6 +20,10 @@ export function applyPrefs() {
   const dark = prefs.theme === 'dark';   // ברירת המחדל: בהיר
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.documentElement.dataset.text = prefs.text || 'm';
+  // התאמות נגישות מהתפריט (a11y.js)
+  for (const k of ['contrast', 'links', 'motion', 'spacing']) {
+    if (prefs[k]) document.documentElement.dataset[k] = prefs[k]; else delete document.documentElement.dataset[k];
+  }
 }
 export function setPref(k, v) { prefs[k] = v; localStorage.setItem('stagea-prefs', JSON.stringify(prefs)); applyPrefs(); }
 export function getPref(k) { return prefs[k]; }
@@ -241,6 +246,7 @@ function privacyNotice() {
 window.addEventListener('online', () => flushQueue(api).then(n => { if (n) { toast(`${n} תשובות סונכרנו`); route(); } }));
 
 window.addEventListener('hashchange', route);
+mountA11yButton();
 if (authError) {
   history.replaceState(null, '', location.pathname + '#/login?expired=1');
 } else if (pendingSetPassword) {

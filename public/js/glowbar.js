@@ -2,7 +2,7 @@
 // עוצר כשלא נראה על המסך. עם "הפחתת תנועה": מילוי סטטי בלי ניצוצות.
 
 const TONES = { ok: [88, 170, 240], done: [70, 205, 140], behind: [240, 168, 70], idle: [120, 140, 165] };
-const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stillMq = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const mix = (c, k) => c.map(v => Math.round(v + (255 - v) * k));
 
@@ -46,14 +46,14 @@ class Bar {
       const t = (now - this.t0) / 1000;
       this.draw(t);
       const growing = t < 1.4;
-      if ((!still || growing) && this.visible && !document.hidden && document.body.contains(this.el)) this.raf = requestAnimationFrame(loop);
+      if ((!(stillMq || document.documentElement.dataset.motion === 'reduce') || growing) && this.visible && !document.hidden && document.body.contains(this.el)) this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
   }
   draw(t) {
     const { ctx, w, h, c } = this;
     const pad = 4, x = pad, y = pad, bw = w - pad * 2, bh = h - pad * 2;
-    const grow = still ? 1 : 1 - Math.pow(1 - Math.min(1, t / 1.3), 3);
+    const grow = (stillMq || document.documentElement.dataset.motion === 'reduce') ? 1 : 1 - Math.pow(1 - Math.min(1, t / 1.3), 3);
     const v = this.v * grow, fw = bw * v;
     ctx.clearRect(0, 0, w, h);
     // המסגרת: קפסולה כהה עם קו זוהר עדין
@@ -70,11 +70,11 @@ class Bar {
     ctx.fillStyle = g; ctx.fillRect(fx, y, fw, bh);
     // נקודות חיות: כל אחת זזה מעט סביב מקומה ו"נושמת" (גודל ובהירות עולים ויורדים לאט)
     for (const p of this.parts) {
-      const wx = still ? 0 : Math.sin(t * p.sp * 6 + p.ph) * 3;
-      const wy = still ? 0 : Math.cos(t * p.sp * 5 + p.ph * 1.3) * 1.2;
+      const wx = (stillMq || document.documentElement.dataset.motion === 'reduce') ? 0 : Math.sin(t * p.sp * 6 + p.ph) * 3;
+      const wy = (stillMq || document.documentElement.dataset.motion === 'reduce') ? 0 : Math.cos(t * p.sp * 5 + p.ph * 1.3) * 1.2;
       const px = x + bw - p.x * fw + wx;
       const py = y + 2 + p.y * (bh - 4) + wy;
-      const br = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * (0.8 + p.sp * 4) + p.ph);
+      const br = (stillMq || document.documentElement.dataset.motion === 'reduce') ? 0.6 : 0.5 + 0.5 * Math.sin(t * (0.8 + p.sp * 4) + p.ph);
       ctx.fillStyle = rgba(mix(c, 0.55), 0.25 + 0.6 * br);
       ctx.beginPath(); ctx.arc(px, py, p.s * (0.55 + 0.35 * br), 0, 6.283); ctx.fill();
     }

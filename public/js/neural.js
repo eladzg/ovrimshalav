@@ -77,7 +77,7 @@ class Brain {
     this.cv.setAttribute('aria-hidden', 'true');
     el.appendChild(this.cv);
     this.ctx = this.cv.getContext('2d');
-    this.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.still = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduce';
     this.visible = true;
     this.t0 = performance.now();
     new ResizeObserver(() => this.layout()).observe(el);

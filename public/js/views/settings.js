@@ -14,6 +14,7 @@ export default async function settingsView(ctx) {
           <div class="row">${opt('theme', 'light', 'בהיר', theme)}${opt('theme', 'dark', 'כהה (למשמרות לילה)', theme)}</div></fieldset>
         <fieldset class="stack" style="border:0;padding:0;margin:0"><legend class="small" style="font-weight:600;margin-bottom:6px">גודל טקסט</legend>
           <div class="row">${opt('text', 's', 'קטן', text)}${opt('text', 'm', 'רגיל', text)}${opt('text', 'l', 'גדול', text)}${opt('text', 'xl', 'גדול מאוד', text)}</div></fieldset>
+        <button type="button" class="btn ghost sm" data-a11y style="align-self:flex-start">${icon('a11y', 16)} עוד התאמות נגישות</button>
       </section>
       ${ctx.profile.is_demo ? `<section class="card stack"><h2>החשבון שלי</h2><p class="small">זה חשבון התנסות של מתמחה לדוגמה. אין לו סיסמה, והוא נמחק לאחר מספר ימים. מתמחים בתוכנית מקבלים חשבון אישי מהמרצה.</p></section>` : `<section class="card stack"><h2>החשבון שלי</h2>
         <p class="small">${esc(ctx.profile.full_name)} · <span class="ltr">${esc(ctx.profile.email)}</span></p>
@@ -27,6 +28,8 @@ export default async function settingsView(ctx) {
       <section class="card stack"><h2>התקנה כאפליקציה</h2>
         <p class="small">בטלפון או בטאבלט: בתפריט הדפדפן בוחרים "הוספה למסך הבית". חומרי קריאה שכבר נפתחו יהיו זמינים גם בלי חיבור.</p></section>`,
     mount(root) {
+      root.querySelector('[data-a11y]').onclick = async () => (await import('../a11y.js')).openA11y();
+      document.addEventListener('a11y-change', () => ctx.refresh(), { once: true });
       root.querySelectorAll('input[name=theme]').forEach(i => i.onchange = () => { setPref('theme', i.value); ctx.refresh(); });
       root.querySelectorAll('input[name=text]').forEach(i => i.onchange = () => { setPref('text', i.value); ctx.refresh(); });
       root.querySelector('[data-mfa]')?.addEventListener('click', async () => {

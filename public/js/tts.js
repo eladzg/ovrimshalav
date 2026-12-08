@@ -68,9 +68,9 @@ export function mountTts(root, { onEnd, autoStart = false } = {}) {
     play.querySelector('span').textContent = state === 'playing' ? 'השהיה' : state === 'paused' ? 'המשך הקראה' : 'הקראה בקול';
     stop.hidden = rateLbl.hidden = state === 'idle';
     const hl = V?.heList || [];
-    voiceLbl.hidden = state === 'idle' || hl.length < 2;
+    voiceLbl.hidden = state === 'idle' || hl.length < 1;
     if (!voiceLbl.hidden && voiceSel.options.length !== hl.length + 1) {
-      voiceSel.innerHTML = `<option value="">ברירת המחדל של המכשיר</option>${hl.map(v => `<option value="${v.name.replace(/"/g, '&quot;')}">${v.name.replace(/</g, '')}</option>`).join('')}`;
+      voiceSel.innerHTML = `<option value="">אוטומטי</option>${hl.map(v => `<option value="${v.name.replace(/"/g, '&quot;')}">${v.name.replace(/</g, '')}</option>`).join('')}`;
       voiceSel.value = localStorage.getItem(VOICE) || '';
     }
     status.textContent = state === 'idle' ? '' : `פסקה ${Math.min(i + 1, blocks.length)} מתוך ${blocks.length}`;

@@ -56,7 +56,8 @@ export default async function loginView(ctx, r) {
         <div class="field"><label for="p2">שוב, לאימות</label><input id="p2" class="input" type="password" autocomplete="new-password" required></div>
         <p class="xs muted">לפחות 10 תווים. מומלץ משפט קצר שקל לזכור.</p>
         <div class="alert bad hidden" data-err></div>
-        <button class="btn">שמירה וכניסה</button></form></div></div>`,
+        <button class="btn">שמירה וכניסה</button>
+        <p class="xs muted">בשמירה אתם מאשרים את <a href="#/policies" target="_blank" rel="noopener">המדיניות ותנאי השימוש</a>.</p></form></div></div>`,
       mount(root) {
         root.querySelector('[data-form]').addEventListener('submit', async e => {
           e.preventDefault();
@@ -64,7 +65,7 @@ export default async function loginView(ctx, r) {
           err.classList.add('hidden');
           if (p1.length < 10) { err.textContent = 'הסיסמה קצרה מדי (לפחות 10 תווים).'; return err.classList.remove('hidden'); }
           if (p1 !== p2) { err.textContent = 'שתי הסיסמאות לא זהות.'; return err.classList.remove('hidden'); }
-          try { await ctx.api.setPassword(p1); toast('הסיסמה נשמרה'); await ctx.reloadSession(); ctx.go(''); }
+          try { await ctx.api.setPassword(p1); toast('הסיסמה נשמרה'); await ctx.reloadSession(); ctx.api.ackPrivacy?.().catch(() => {}); ctx.go(''); }
           catch (ex) { err.textContent = msg(ex); err.classList.remove('hidden'); }
         });
       },
@@ -103,7 +104,8 @@ export default async function loginView(ctx, r) {
       ${demo ? `<div class="field"><label for="role">להיכנס בתור</label><select id="role" class="input"><option value="resident">מתמחה</option><option value="lecturer">מרצה</option><option value="admin">מנהל</option></select></div>` : ''}
       <div class="alert bad hidden" data-err></div>
       <button class="btn">כניסה</button>
-      <a href="#/forgot" class="small">שכחתי סיסמה</a></form>
+      <a href="#/forgot" class="small">שכחתי סיסמה</a>
+      <p class="xs muted" style="margin:0">הכניסה לאתר כפופה ל<a href="#/policies">מדיניות ותנאי השימוש</a>.</p></form>
       <div class="demo-entry">
         <p class="small">רוצים להתרשם? אפשר להיכנס כמתמחה לדוגמה, ללא הרשמה.</p>
         <button type="button" class="btn secondary" data-demo>כניסה להתנסות</button>

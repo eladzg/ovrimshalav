@@ -1,5 +1,5 @@
 // נקודת הכניסה: בחירת שרת, התחברות, ניתוב ומבנה העמוד
-import { esc, icon, toast, modal } from './ui.js';
+import { esc, icon, toast } from './ui.js';
 import { flushQueue, queueSize } from './offline.js';
 import { initAnalytics, setArea } from './analytics.js';
 import { mountA11yButton } from './a11y.js';
@@ -228,23 +228,10 @@ async function loadSession() {
   api.touch();
   if (!ctx.isStaff()) initAnalytics(api);
   api.summary().then(x => setDue(x.review_due)).catch(() => {});
-  if (!s.profile.privacy_ack_at || s.profile.privacy_ack_at < PRIVACY_VERSION) privacyNotice();
   return true;
 }
 ctx.reloadSession = async () => { ctx.profile = null; return loadSession(); };
 
-const PRIVACY_VERSION = '2026-12-08';   // שינוי בנוסח ההודעה מציג אותה שוב לכולם
-function privacyNotice() {
-  modal(`<h2>ברוכים הבאים</h2>
-    <p><strong>מה נשמר:</strong> השם, כתובת הדואר והתשובות שלך. ככה האתר יודע אילו שאלות להחזיר לך לחזרה ובאילו נושאים כדאי להתחזק.</p>
-    <p>בנוסף, המערכת מתעדת באופן כללי את השימוש בה, כדי לשפר את החומרים ואת המפגשים.</p>
-    <p>הנתונים לא מועברים למעסיק ולא משמשים להערכה מקצועית שלכם.</p>
-    <p class="small muted">הנתונים נשמרים בשרת באירופה. אפשר לבקש למחוק אותם בכל שלב. הפרטים המלאים: <a href="#/policies" data-close>מדיניות ותנאי שימוש</a>.</p>
-    <button class="btn" data-ack autofocus>הבנתי</button>`, {
-    label: 'הודעת פרטיות',
-    onMount: (m, close) => m.querySelector('[data-ack]').onclick = async () => { await api.ackPrivacy(); ctx.profile.privacy_ack_at = new Date().toISOString(); close(); },
-  });
-}
 
 // סנכרון תשובות שנשמרו בזמן ניתוק
 window.addEventListener('online', () => flushQueue(api).then(n => { if (n) { toast(`${n} תשובות סונכרנו`); route(); } }));

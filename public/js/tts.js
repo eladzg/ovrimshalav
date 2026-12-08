@@ -60,7 +60,9 @@ export function mountTts(root, { onEnd, autoStart = false } = {}) {
   const voiceSel = bar.querySelector('[data-tts-voice]'), voiceLbl = bar.querySelector('.tts-voice');
   rateSel.value = String(Number(localStorage.getItem(PREF)) || 1);
   const blocks = [...root.querySelectorAll('[data-apart] [data-b]')].filter(el => !el.matches('[data-check]') && !el.closest('[data-check]'));
-  let i = 0, k = 0, list = null, state = 'idle', V = null, keep = null, gen = 0, cur = null, started = false;
+  let i = 0, k = 0, list = null, state = 'idle', V = null, keep = null, gen = 0, cur = null, started = false, lastErr = '';
+  // מצב אבחון: מוסיפים ?ttsdebug לכתובת, ומתחת לכפתור מופיע מה הדפדפן מוסר על הקולות
+  const dbg = /ttsdebug/.test(location.hash) ? bar.appendChild(Object.assign(document.createElement('div'), { className: 'xs muted', dir: 'rtl' })) : null;
 
   const mark = () => { blocks.forEach(b => b.classList.remove('tts-on')); if (state !== 'idle' && blocks[i]) blocks[i].classList.add('tts-on'); };
   const ui = () => {
@@ -97,6 +99,7 @@ export function mountTts(root, { onEnd, autoStart = false } = {}) {
     u.rate = Number(rateSel.value) || 1;
     u.onend = () => { if (state === 'playing' && my === gen) { k++; speakNext(); } };
     u.onerror = e => {
+      lastErr = e.error || 'unknown';
       if (my !== gen || state !== 'playing' || e.error === 'interrupted' || e.error === 'canceled') return;
       if (e.error === 'not-allowed') { state = 'paused'; ui(); status.textContent = 'הדפדפן מבקש לחיצה כדי להמשיך: "המשך הקראה".'; return; }
       if (/unavailable/.test(e.error || '') && c.lang === 'he') { finish(false); status.textContent = 'במכשיר הזה אין קול בעברית. אפשר להתקין אותו בהגדרות ההקראה (טקסט לדיבור) של המכשיר, או לנסות ב-Edge.'; return; }
@@ -119,6 +122,7 @@ export function mountTts(root, { onEnd, autoStart = false } = {}) {
     clearInterval(keep); keep = setInterval(() => {
       if (!document.body.contains(bar)) return finish(false);
       const n = (V?.heList || []).length; V = voices(); if (V.heList.length !== n) ui();
+      if (dbg) { const all = synth.getVoices(); dbg.textContent = `קולות: ${all.length} · בעברית: ${V.heList.map(v => v.name + ' (' + v.lang + ')').join(', ') || 'אין'} · שפות: ${[...new Set(all.map(v => v.lang))].slice(0, 12).join(' ')} · נבחר: ${V.he?.name || 'אוטומטי'} · שגיאה: ${lastErr || 'אין'}`; }
     }, 1000);
     started = false;
     speakNext();

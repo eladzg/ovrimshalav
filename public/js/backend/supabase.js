@@ -129,6 +129,8 @@ export class SupabaseBackend {
     return this._sel(this.sb.from('cohorts').select('id, name, meet_weekday, meet_start, meet_end, meet_location, cal_token').eq('id', cid).maybeSingle());
   }
   async getCohortSchedule(cid) { return this._schedule(cid); }
+  setExamTime(userId, pct) { return this._rpc('set_exam_time', { p_user: userId, p_pct: pct }); }
+  jitBrief(cid, num, limit = 3) { return this._rpc('jit_brief', { p_cohort: cid, p_num: num, p_limit: limit }); }
   saveCohortSchedule(cid, settings, rows) { return this._rpc('save_cohort_schedule', { p_cohort: cid, p_settings: settings, p_rows: rows }); }
   async getSessionContent(num) {
     const row = await this._sel(this.sb.from('session_content').select('learn, discussion').eq('num', num).maybeSingle());
@@ -190,8 +192,8 @@ export class SupabaseBackend {
     return this._rpc('start_attempt', { p_kind: kind, p_ref: ref, p_count: opts.count ?? 20, p_topics: opts.topics ?? null, p_question_ids: opts.ids ?? null });
   }
   getAttemptState(id) { return this._rpc('get_attempt_state', { p_attempt: id }); }
-  answer(attemptId, qid, choice, { flagged = null, index = null } = {}) {
-    return this._rpc('answer_question', { p_attempt: attemptId, p_qid: qid, p_choice: choice, p_flagged: flagged, p_index: index });
+  answer(attemptId, qid, choice, { flagged = null, index = null, confidence = null } = {}) {
+    return this._rpc('answer_question', { p_attempt: attemptId, p_qid: qid, p_choice: choice, p_flagged: flagged, p_index: index, p_confidence: confidence });
   }
   flag(attemptId, qid, flagged) { return this._rpc('flag_question', { p_attempt: attemptId, p_qid: qid, p_flagged: flagged }); }
   submit(attemptId) { return this._rpc('submit_attempt', { p_attempt: attemptId }); }

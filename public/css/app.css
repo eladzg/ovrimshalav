@@ -12,10 +12,11 @@
   --navy: #243044;        /* טקסט ובאנרים */
   --ink-2: #3A4558;
   --ink-3: #56617A;
-  --ink-4: #6B7588;
+  --ink-4: #5F697C;
   --line: #DDE3EA;
   --bg: #F1F4F7;
   --surface: #FFFFFF;
+  --focus: #B35F00;       /* טבעת פוקוס: כתום כהה, ניגודיות 3:1 לפחות מול הרקעים הבהירים */
   --orange: #EC8C1C;      /* רק לנקודת הקונסטלציה ול-High-Yield */
   --hy-bg: #FDF1E1;
   --hy: #F6C98A;
@@ -38,7 +39,7 @@
   --line: #2E3A4E; --bg: #121925; --surface: #18212F;
   --hy-bg: #3A2C17; --hy: #8A6224;
   --ok: #7CC79A; --ok-bg: #173225; --bad: #F2867D; --bad-bg: #3A1B1A;
-  --ver: #E9B66A; --ver-bg: #3A2C17;
+  --ver: #E9B66A; --ver-bg: #3A2C17; --focus: #F2A649;
   --shadow: 0 14px 42px rgba(0,0,0,.35); --shadow-sm: 0 4px 14px rgba(0,0,0,.3);
   color-scheme: dark;
 }
@@ -62,7 +63,7 @@ a { color: var(--blue); }
 a:hover { color: var(--blue-mid); }
 button, input, select, textarea { font: inherit; color: inherit; }
 bdi[dir="ltr"], .ltr { unicode-bidi: isolate; direction: ltr; }
-:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; border-radius: 4px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 .skip { position: absolute; inset-inline-start: -999px; top: 8px; background: var(--navy); color: #fff; padding: 8px 14px; border-radius: var(--r-ctl); z-index: 100; }
 .skip:focus { inset-inline-start: 8px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -349,6 +350,12 @@ details.fold > .body { padding: 0 18px 18px; display: flex; flex-direction: colu
 .present .opts div { background: #1F2A3B; border-radius: 12px; padding: 2vh 1.6vw; font-size: clamp(1.1rem, .7rem + 1.2vw, 2rem); display: flex; gap: 1vw; align-items: center; }
 .present .opts div.correct { background: #173225; outline: 3px solid #7CC79A; }
 .present .opts b { color: var(--blue-soft); }
+.present .opts.jit div { font-size: clamp(1rem, .6rem + 1vw, 1.6rem); }
+.present .opts div.tempt { outline: 3px solid #E9A85B; }
+.present .share { position: relative; width: 6.5em; height: 1.6em; background: #2A3649; border-radius: 6px; overflow: hidden; flex: none; }
+.present .share i { position: absolute; inset-block: 0; inset-inline-start: 0; background: #4A6A93; }
+.present .share em { position: relative; font-style: normal; font-size: .8em; padding-inline: .5em; line-height: 2em; font-variant-numeric: tabular-nums; }
+.present .jit-stat { color: #CBD3DE; font-size: clamp(1rem, .7rem + .8vw, 1.4rem); }
 .present .bar { display: flex; align-items: center; gap: 16px; padding: 12px 24px; background: #0c111a; font-size: 1rem; }
 .present .bar .seg { flex: 1; color: #A9B3C2; }
 .present .bar .clock { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.4rem; }
@@ -692,3 +699,41 @@ label.row { max-width: 100%; flex-wrap: wrap; }
 .auth .form { align-content: center; }
 .demo-entry { width: min(380px, 100%); }
 .demo-bar { max-width: 980px; }
+
+/* ---------- רמת ביטחון ---------- */
+.conf { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 12px 14px; border: 1px dashed var(--line); border-radius: var(--r-ctl); background: var(--surface); }
+.conf > span { color: var(--ink-2); }
+.conf-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.conf-btns .btn { min-width: 92px; justify-content: center; }
+.conf-note { margin: 2px 0 6px; color: var(--ink-2); }
+@media (max-width: 600px) { .conf-btns { width: 100%; } .conf-btns .btn { flex: 1; min-width: 0; } }
+.present .stage:has(.opts.jit) { align-items: safe center; overflow: auto; }
+.present .jit-why, .present .screen:has(.opts.jit) .hy-line { font-size: clamp(1.05rem, .7rem + 1.1vw, 1.8rem); }
+/* מפת הביטחון */
+.cal th[scope="row"] { text-align: start; font-weight: 500; max-width: 260px; }
+.cal thead th:not(:first-child) { text-align: center; width: 22%; }
+.cal-cell { text-align: center; padding: 8px 6px; border: 2px solid var(--surface); }
+.cal-cell .num { display: block; font-weight: 700; font-size: 1.05rem; }
+.cal-cell .xs { color: var(--ink-2); }
+.cal-cell.over { background: color-mix(in srgb, #D9822B calc(var(--s) * 55%), var(--surface)); box-shadow: inset 0 -3px 0 #B8641A; }
+.cal-cell.under { background: color-mix(in srgb, #3B78C2 calc(var(--s) * 45%), var(--surface)); box-shadow: inset 0 -3px 0 #2B5E9E; }
+.cal-cell.fit { background: var(--ok-bg); }
+.cal-cell.few { background: var(--ice); color: var(--ink-3); }
+.cal-cell.empty { background: var(--surface); }
+.cal tr.cal-all th, .cal tr.cal-all td { border-bottom: 2px solid var(--line); }
+.cal tr.cal-all th { font-weight: 700; }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--ink-3); }
+.cal-legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-inline-end: 6px; }
+.cal-legend i.over { background: #E9B47F; } .cal-legend i.under { background: #8FB2DE; } .cal-legend i.fit { background: var(--ok-bg); border: 1px solid var(--line); } .cal-legend i.few { background: var(--ice); border: 1px solid var(--line); }
+/* הצהרת נגישות */
+.a11y h2 { font-size: 1.15rem; margin: 10px 0 0; }
+.a11y h3 { font-size: 1rem; margin: 6px 0 0; }
+.a11y p, .a11y li { max-width: 72ch; line-height: 1.7; }
+.a11y p { margin: 0; }
+.a11y ul { margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 6px; }
+.a11y-page { min-height: 100vh; background: var(--bg); }
+.nav .a11y-link { display: block; padding: 4px 14px 0; font-size: .8rem; color: var(--ink-3); }
+.auth .a11y-link { font-size: .8rem; color: var(--ink-3); }
+.icd-attr { font-size: .75rem; color: var(--ink-3); margin: 8px 0 0; text-align: left; }
+.icd-attr a { color: inherit; }
+.present .icd-attr { color: #A9B3C2; font-size: .9rem; }

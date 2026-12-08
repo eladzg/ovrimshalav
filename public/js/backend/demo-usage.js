@@ -77,8 +77,10 @@ export function demoUsage({ readings, questions, slidesBySession }) {
       const guess = R() < (1 - dil) * 0.25;
       const sec = guess ? 3 + Math.floor(R() * 4) : Math.round(words * 0.42 * speed * (0.7 + R() * 0.8));
       const changed = R() < 0.08;
+      const hc = (hash('c' + uid + q.id) % 1000) / 1000;   // רמת ביטחון, בלי לשנות את רצף ההגרלות
+      const conf = ok ? (hc < 0.55 + theta * 0.15 ? 2 : hc < 0.9 ? 1 : 0) : (choice === order[0] && hc < 0.5 ? 2 : hc < 0.75 ? 1 : 0);
       ev.push({ user_id: uid, kind: 'q', num: q.session, part: q.id, at, data: { att: 'session', mt: q.mapTopic, diff: q.difficulty, sec, fb: ok ? 3 + Math.floor(R() * 8) : (dil > 0.6 ? 20 + Math.floor(R() * 50) : 2 + Math.floor(R() * 6)),
-        picks: changed ? [order[0], choice] : [choice], choice, ok, key: q.correct, fast: guess } });
+        picks: changed ? [order[0], choice] : [choice], choice, ok, key: q.correct, fast: guess, conf } });
       time(q.session, 'practice', sec + 8, at);
     }
 

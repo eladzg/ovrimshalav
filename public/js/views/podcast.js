@@ -45,12 +45,19 @@ export async function podcastTab(ctx, s) {
         <button class="btn ghost" data-skip="15" aria-label="15 שניות קדימה">15 ${icon('chevron-left', 18)}</button>
       </div>
       <div class="row between">
-        <button class="chip gray pod-speed" data-speed aria-label="מהירות">מהירות ${iso((saved.rate || 1) + '×')}</button>
+        <button class="chip gray pod-speed" data-speed>מהירות ${iso((saved.rate || 1) + '×')}</button>
         <span class="xs muted">${saved.pos > 30 && !saved.done ? `ממשיכים מ-${iso(fmt(saved.pos))}` : 'אפשר לשמוע גם במסך נעול'}</span>
       </div>
     </section>
+    ${pod.transcript ? `<details class="card pod-tr" data-tr><summary>תמליל הפודקאסט</summary><div class="stack small" data-tr-body style="margin-top:10px">טוען…</div></details>`
+      : `<p class="xs muted" style="margin:0">לפודקאסט עוד אין תמליל. אותו חומר מופיע בכתב <a href="#/session/${s.num}/prep">בפרק ההכנה</a>.</p>`}
     <div class="row" style="justify-content:flex-end">${nextLink}</div>`,
     mount(root) {
+      root.querySelector('[data-tr]')?.addEventListener('toggle', async e => {
+        const b = root.querySelector('[data-tr-body]'); if (!e.target.open || b.dataset.done) return;
+        try { const t = await (await fetch(pod.transcript)).text(); b.innerHTML = t.split(/\n\s*\n/).map(x => `<p style="margin:0">${esc(x.trim())}</p>`).join(''); b.dataset.done = 1; }
+        catch { b.textContent = 'לא הצלחנו לטעון את התמליל.'; }
+      });
       const a = root.querySelector('audio'), seek = root.querySelector('[data-seek]'), play = root.querySelector('[data-play]');
       const cur = root.querySelector('[data-cur]'), left = root.querySelector('[data-left]'), sp = root.querySelector('[data-speed]');
       let st = { pos: 0, rate: 1, done: false, ...saved };

@@ -5,5 +5,7 @@ window.APP_CONFIG = {
   supabaseAnonKey: "sb_publishable_rh-dESWtKajZD7tQDIt7GQ_pTTYG5VH",    // המפתח הציבורי: Publishable key (sb_publishable_...). לעולם לא את ה-Secret key!
   examDate: null,         // תאריך הבחינה כשיפורסם, בפורמט "2027-06-22"
   showMyInsights: true,   // דף "ההתקדמות שלי" למתמחים. false מסתיר אותו (הנתונים עדיין נאספים)
-  programName: "שלב א' – פסיכיאטריה של הילד והמתבגר"
+  programName: "שלב א' – פסיכיאטריה של הילד והמתבגר",
+  // רכז/ת הנגישות: מופיע בהצהרת הנגישות (חובה לפי התקנות). שם, דואר וטלפון
+  accessibility: { name: "", email: "", phone: "" }
 };

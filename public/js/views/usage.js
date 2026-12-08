@@ -100,6 +100,53 @@ async function selfCoverRows(ctx) {
   return rows;
 }
 
+// ---------- מפת כיול: איפה הביטחון גבוה מהידיעה, ואיפה נמוך ממנה ----------
+const CONF_L = ['מנחשים', 'נראה לנו', 'בטוחים'];
+const CONF_EXP = [0.35, 0.65, 0.9];   // נכונות שמתאימה לכל רמת ביטחון
+export function calibration(events, topics) {
+  const rows = {}, all = { mt: null, cells: [0, 1, 2].map(() => ({ n: 0, ok: 0 })) };
+  for (const e of events) {
+    if (e.kind !== 'q' || e.data?.conf == null || e.data.choice == null) continue;
+    const r = (rows[e.data.mt] ??= { mt: e.data.mt, cells: [0, 1, 2].map(() => ({ n: 0, ok: 0 })) });
+    for (const x of [r, all]) { x.cells[e.data.conf].n++; if (e.data.ok) x.cells[e.data.conf].ok++; }
+  }
+  const tot = r => r.cells.reduce((a, c) => a + c.n, 0);
+  const list = Object.values(rows).filter(r => tot(r) >= 3).sort((a, b) => tot(b) - tot(a)).slice(0, 12);
+  const over = [], under = [];
+  for (const r of list) {
+    const sure = r.cells[2]; if (sure.n >= 3 && sure.ok / sure.n < 0.7) over.push({ r, acc: sure.ok / sure.n, n: sure.n });
+    const low = { n: r.cells[0].n + r.cells[1].n, ok: r.cells[0].ok + r.cells[1].ok }; if (low.n >= 3 && low.ok / low.n >= 0.8) under.push({ r, acc: low.ok / low.n, n: low.n });
+  }
+  over.sort((a, b) => a.acc - b.acc); under.sort((a, b) => b.acc - a.acc);
+  return { all, rows: list, total: tot(all), over, under, name: mt => topicName(topics, mt) };
+}
+function calibrationHtml(c) {
+  if (c.total < 5) return `<section class="card stack"><h2>מפת הביטחון</h2><p class="small muted" style="margin:0">בכל שאלת תרגול אפשר לסמן עד כמה אתם בטוחים בתשובה. אחרי כמה תשובות כאלה תופיע כאן מפה שמראה איפה הביטחון שלכם מתאים לידע, ואיפה לא.</p></section>`;
+  const cell = (x, k) => {
+    if (!x.n) return '<td class="cal-cell empty"><span class="xs muted">אין</span></td>';
+    const acc = x.ok / x.n, d = acc - CONF_EXP[k];
+    // טעות כשמנחשים היא לא ביטחון יתר, והצלחה כשבטוחים היא לא ביטחון חסר
+    const kind = x.n < 3 ? 'few' : d <= -0.15 && k >= 1 ? 'over' : d >= 0.15 && k <= 1 ? 'under' : 'fit';
+    const strength = Math.min(1, Math.abs(d) / 0.45);
+    const label = { few: 'מעט תשובות', over: 'ביטחון גבוה מהידע', under: 'יודעים יותר ממה שנדמה', fit: 'מתאים' }[kind];
+    return `<td class="cal-cell ${kind}" style="--s:${kind === 'over' || kind === 'under' ? (0.25 + strength * 0.75).toFixed(2) : 0}" title="${label}">
+      <span class="num">${Math.round(acc * 100)}%</span><span class="xs">${x.ok} מתוך ${x.n}</span><span class="sr-only">, ${label}</span></td>`;
+  };
+  const row = (r, name, strong) => `<tr${strong ? ' class="cal-all"' : ''}><th scope="row" class="small">${esc(name)}</th>${r.cells.map(cell).join('')}</tr>`;
+  const notes = [];
+  if (c.over[0]) notes.push(`<li><strong>${esc(c.name(c.over[0].r.mt))}</strong>: סימנתם "בטוחים" ב-${c.over[0].n} תשובות, ורק ${Math.round(c.over[0].acc * 100)}% מהן היו נכונות. כאן הכי כדאי לחזור לחומר, כי טעות בביטחון מלא היא בדיוק המלכודת של הבחינה.</li>`);
+  if (c.under[0]) notes.push(`<li><strong>${esc(c.name(c.under[0].r.mt))}</strong>: גם כשלא הייתם בטוחים, צדקתם ב-${Math.round(c.under[0].acc * 100)}% מהפעמים. אפשר לסמוך כאן על עצמכם יותר.</li>`);
+  return `<section class="card stack" aria-labelledby="cal-h">
+    <h2 id="cal-h">מפת הביטחון</h2>
+    <p class="small" style="margin:0">כמה מהתשובות היו נכונות, לפי מה שסימנתם לפני שראיתם את התשובה. כשהביטחון מתאים לידע, "בטוחים" צודקים כמעט תמיד ו"מנחשים" בערך בשליש מהפעמים.</p>
+    <div class="table-wrap"><table class="data cal"><caption class="sr-only">אחוז התשובות הנכונות לפי נושא ולפי רמת הביטחון</caption>
+      <thead><tr><th scope="col">נושא</th>${CONF_L.map((l, k) => `<th scope="col">${l}<span class="xs muted" style="display:block;font-weight:400">צפוי כ-${Math.round(CONF_EXP[k] * 100)}%</span></th>`).join('')}</tr></thead>
+      <tbody>${row(c.all, 'כל הנושאים', true)}${c.rows.map(r => row(r, c.name(r.mt))).join('')}</tbody></table></div>
+    <div class="cal-legend xs" aria-hidden="true"><span><i class="over"></i>ביטחון גבוה מהידע</span><span><i class="fit"></i>מתאים</span><span><i class="under"></i>יודעים יותר ממה שנדמה</span><span><i class="few"></i>מעט תשובות</span></div>
+    ${notes.length ? `<ul class="tips">${notes.join('')}</ul>` : ''}
+  </section>`;
+}
+
 // ---------- הדף האישי ----------
 export default async function meView(ctx) {
   const uid = ctx.api.uid;
@@ -108,7 +155,7 @@ export default async function meView(ctx) {
   const cover = await selfCoverRows(ctx);
   return {
     active: 'me', title: 'ההתקדמות שלי',
-    main: `<h1>ההתקדמות שלי</h1>${personHtml(sum, cover, { self: true })}`,
+    main: `<h1>ההתקדמות שלי</h1>${personHtml(sum, cover, { self: true }).replace('</section>', '</section>' + calibrationHtml(calibration(events, ctx.topics)))}`,
   };
 }
 
@@ -125,17 +172,28 @@ export async function lecturerBrief(ctx, s) {
   if (!res.size) return '';
   const f = funnel(evR, s.num, reading, res);
   const qst = questionStats(evR, {}, res);
-  const qs = await api.getQuestions(qst.map(x => x.qid)).catch(() => ({}));
-  const worst = qst.filter(x => x.n >= MIN_READERS && x.p < 0.7).slice(0, 5);
+  const jit = await api.jitBrief(cid, s.num).catch(() => null);
+  const items = jit?.items || [];
+  const suspect = new Set(qst.filter(x => x.n >= 8 && x.rpb != null && x.rpb < -0.15).map(x => x.qid));
   const rs = reading ? readingStats(evR, reading, res) : null;
   const hard = rs?.hardBlocks.slice(0, 5) || [];
+  const days = s.date ? Math.round((new Date(s.date + 'T00:00') - new Date(new Date().toDateString())) / 86400000) : null;
+  const when = days === 0 ? 'היום' : days === 1 ? 'מחר' : days === 2 ? 'מחרתיים' : null;
   return `<section class="card stack brief" aria-labelledby="brief-h">
-    <div class="row between"><h2 id="brief-h">לפני המפגש: על מה כדאי להתעכב</h2><a class="small" href="#/admin/usage?v=session&n=${s.num}">לניתוח המלא</a></div>
+    <div class="row between"><h2 id="brief-h">${when ? `${when} מפגש ${s.num}: על מה כדאי להתעכב` : 'לפני המפגש: על מה כדאי להתעכב'}</h2><a class="small" href="#/admin/usage?v=session&n=${s.num}">לניתוח המלא</a></div>
     <p class="small" style="margin:0"><strong>${f.read80} מתוך ${f.residents}</strong> קראו לפחות 80% מפרק ההכנה, <strong>${f.questions}</strong> ענו על השאלות${f.started > f.read80 ? `, ו-${f.started - f.read80} התחילו ולא סיימו` : ''}.</p>
-    ${worst.length ? `<h3>השאלות שהכי הרבה טעו בהן</h3><ol class="brief-list">${worst.map(x => {
-      const q = qs[x.qid]; const top = x.dist.map((c, i) => [c, i]).filter(([, i]) => i !== x.key).sort((a, b) => b[0] - a[0])[0];
-      return `<li><div class="small">${rich(trim(q?.stem || x.stem, 180))}</div><div class="xs muted">${Math.round(x.p * 100)}% ענו נכון מתוך ${x.n}${top?.[0] ? ` · הטעות הנפוצה: ${LETTERS[top[1]]}' ${q ? `(${esc(trim(q.options[top[1]], 60))})` : ''}` : ''}</div></li>`;
-    }).join('')}</ol>` : `<p class="small muted" style="margin:0">עוד אין מספיק תשובות לשאלות המפגש (לפחות ${MIN_READERS} לשאלה).</p>`}
+    ${items.length ? `<div class="row between"><h3>${items.length === 1 ? 'מושג אחד' : `${items.length} מושגים`} שהמחזור פספס</h3>
+        <a class="btn sm" href="#/present/${s.num}?jit=1">${icon('screen', 16)} להציג כשקפי חיזוק</a></div>
+      <p class="xs muted" style="margin:0">לפי התשובה הראשונה של כל מתמחה לשאלות ההכנה. קודם השאלות שבהן הכי הרבה טעו, ובמיוחד טעו כשהיו בטוחים.</p>
+      <ol class="brief-list jit-list">${items.map(x => {
+        const top = x.dist.map((c, i) => [c, i]).filter(([, i]) => i !== x.correct).sort((a, b) => b[0] - a[0])[0];
+        const why = top && x.distractor_rationale?.[top[1]];
+        return `<li class="stack" style="gap:4px"><div class="small"><strong>${esc(topicName(ctx.topics, x.map_topic))}</strong></div>
+          <div class="small">${rich(trim(x.stem, 200))}</div>
+          <div class="xs muted">${P(x.ok / x.n)} ענו נכון מתוך ${x.n}${x.cw ? ` · ${P(x.cw / x.n)} טעו בביטחון מלא` : ''}${top?.[0] ? ` · הטעות הנפוצה: ${LETTERS[top[1]]}' (${esc(trim(x.options[top[1]], 70))})` : ''}</div>
+          <details class="xs"><summary>מה להבהיר</summary><div class="stack" style="gap:6px;margin-top:6px"><div><strong>התשובה הנכונה: ${LETTERS[x.correct]}'.</strong> ${rich(x.explanation)}</div>${why ? `<div><strong>למה ${LETTERS[top[1]]}' מושכת:</strong> ${rich(why)}</div>` : ''}</div></details>
+          ${suspect.has(x.question_id) ? '<div class="xs" style="color:var(--bad)">דווקא המתמחים החזקים טועים כאן. כדאי לבדוק גם את השאלה עצמה.</div>' : ''}</li>`;
+      }).join('')}</ol>` : `<p class="small muted" style="margin:0">עוד אין מספיק תשובות לשאלות המפגש כדי לזהות מושגים שפוספסו (לפחות 3 מתמחים לשאלה).</p>`}
     ${hard.length ? `<h3>קטעים בקריאה שדרשו הכי הרבה זמן</h3><ol class="brief-list">${hard.map(b => `<li><div class="small">${esc(trim(b.text, 160))}</div><div class="xs muted">${bidi(b.partTitle)} · פי ${b.ratio.toFixed(1)} מהזמן הצפוי${b.back >= 0.5 ? ' · חזרו אליו שוב' : ''}</div></li>`).join('')}</ol>` : ''}
   </section>`;
 }

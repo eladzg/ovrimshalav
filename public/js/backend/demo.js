@@ -71,9 +71,10 @@ export class DemoBackend {
     for (const [i, qid] of a.question_ids.slice(0, 14).entries()) {
       const key = all[qid].correct;
       const ch = Math.random() < 0.65 ? key : (key + 1 + Math.floor(Math.random() * 3)) % 4;
-      await this.answer(a.id, qid, ch, { index: i + 1 });
+      const rc = Math.random(), conf = ch === key ? (rc < 0.5 ? 2 : rc < 0.85 ? 1 : 0) : (rc < 0.35 ? 2 : rc < 0.7 ? 1 : 0);
+      await this.answer(a.id, qid, ch, { index: i + 1, confidence: conf });
       (this.s.events ||= []).push({ user_id: 'demo-user', kind: 'q', num: 1, part: qid, at: new Date(Date.now() - (40 - i) * 120000).toISOString(),
-        data: { att: 'session', mt: all[qid].mapTopic, diff: all[qid].difficulty, sec: 25 + Math.floor(Math.random() * 50), fb: 6, picks: [ch], choice: ch, ok: ch === key, key, fast: false } });
+        data: { att: 'session', mt: all[qid].mapTopic, diff: all[qid].difficulty, sec: 25 + Math.floor(Math.random() * 50), fb: 6, picks: [ch], choice: ch, ok: ch === key, key, conf, fast: false } });
     }
     this._save();
     await this.submit?.(a.id);
@@ -167,7 +168,7 @@ export class DemoBackend {
       const ex = (await this.getExams()).find(e => e.num === ref);
       if (!ex?.accessible) throw Object.assign(new Error('exam_locked'), { code: 'exam_locked' });
       ids = Object.values(all).filter(q => q.exam === ref).sort((a, b) => a.ord - b.ord).map(q => q.id);
-      mode = 'exam'; deadline = new Date(Date.now() + ex.duration_min * 60000).toISOString();
+      mode = 'exam'; deadline = new Date(Date.now() + ex.duration_min * 60000 * (this.s.user?.exam_time_pct || 100) / 100).toISOString();
       is_first = !Object.values(this.s.attempts).some(a => a.kind === 'exam' && a.ref === ref && a.submitted_at);
     } else if (kind === 'mixed') {
       const pool = (await this.listQuestions()).filter(q => q.session && (!opts.topics || opts.topics.includes(q.map_topic)));
@@ -175,11 +176,11 @@ export class DemoBackend {
     } else if (kind === 'mistakes') {
       const now = Date.now();
       ids = Object.entries(this.s.review).filter(([, r]) => new Date(r.due_at).getTime() <= now)
-        .sort((a, b) => new Date(a[1].due_at) - new Date(b[1].due_at)).map(([q]) => q).slice(0, opts.count ?? 50);
+        .sort((a, b) => (b[1].reason === 'confident_wrong') - (a[1].reason === 'confident_wrong') || new Date(a[1].due_at) - new Date(b[1].due_at)).map(([q]) => q).slice(0, opts.count ?? 50);
     } else if (kind === 'daily') {
       const now = Date.now(), n = opts.count ?? 20;
       ids = Object.entries(this.s.review).filter(([, r]) => new Date(r.due_at).getTime() <= now)
-        .sort((a, b) => new Date(a[1].due_at) - new Date(b[1].due_at)).map(([q]) => q).slice(0, n);
+        .sort((a, b) => (b[1].reason === 'confident_wrong') - (a[1].reason === 'confident_wrong') || new Date(a[1].due_at) - new Date(b[1].due_at)).map(([q]) => q).slice(0, n);
       const recentOk = new Set();
       for (const [aid, m] of Object.entries(this.s.answers)) for (const [qid, x] of Object.entries(m))
         if (x.is_correct && now - new Date(this.s.attempts[aid].started_at).getTime() < 7 * 86400000) recentOk.add(qid);
@@ -198,32 +199,40 @@ export class DemoBackend {
     const a = this.s.attempts[id];
     if (!a) throw Object.assign(new Error('not_found'), { code: 'not_found' });
     const answers = Object.entries(this.s.answers[id] || {}).map(([qid, x]) => ({
-      question_id: qid, choice: x.choice, flagged: x.flagged, is_correct: a.mode === 'practice' || a.submitted_at ? x.is_correct : null }));
+      question_id: qid, choice: x.choice, flagged: x.flagged, confidence: x.confidence ?? null, is_correct: a.mode === 'practice' || a.submitted_at ? x.is_correct : null }));
     return { attempt: a, answers };
   }
-  _review(qid, ok) {
-    const r = this.s.review[qid];
-    if (!ok) { this.s.review[qid] = { step: 0, due_at: new Date(Date.now() + DAY).toISOString() }; return; }
-    if (r && new Date(r.due_at).getTime() <= Date.now()) {
-      if (r.step >= 3) delete this.s.review[qid];
-      else this.s.review[qid] = { step: r.step + 1, due_at: new Date(Date.now() + GAPS[r.step + 1] * DAY).toISOString() };
+  // אותו מנוע חזרה כמו בשרת: נכונות + ביטחון
+  _review(qid, ok, conf = null) {
+    const r = this.s.review[qid], at = d => new Date(Date.now() + d * DAY).toISOString();
+    if (!ok) { this.s.review[qid] = { step: 0, stability: 1, reason: conf === 2 ? 'confident_wrong' : 'wrong', due_at: at(1) }; return; }
+    if (!r) {
+      if (conf === 0) this.s.review[qid] = { step: 0, stability: 2, reason: 'guessed', due_at: at(2) };
+      else if (conf === 1) this.s.review[qid] = { step: 0, stability: 5, reason: 'unsure', due_at: at(5) };
+      return;
     }
+    if (new Date(r.due_at).getTime() > Date.now()) return;
+    const s = r.stability ?? 1, c = conf ?? 2;
+    const nxt = c === 0 ? Math.max(s, 2) : c === 1 ? Math.max(s * 1.6, 3) : Math.max(s * 2.5, 4);
+    if (nxt >= 30) delete this.s.review[qid];
+    else this.s.review[qid] = { step: (r.step ?? 0) + 1, stability: nxt, reason: c === 0 ? 'guessed' : c === 1 ? 'unsure' : 'review', due_at: at(nxt) };
   }
-  async answer(attemptId, qid, choice, { flagged = null, index = null } = {}) {
+
+  async answer(attemptId, qid, choice, { flagged = null, index = null, confidence = null } = {}) {
     const a = this.s.attempts[attemptId]; const all = await this._all();
     if (!a || a.submitted_at || !a.question_ids.includes(qid)) throw Object.assign(new Error('not_allowed'), { code: 'not_allowed' });
     if (index != null) a.current_index = index;
     const m = this.s.answers[attemptId];
     if (a.mode === 'exam') {
-      m[qid] = { ...(m[qid] || {}), choice: choice ?? m[qid]?.choice ?? null, flagged: flagged ?? m[qid]?.flagged ?? false, answered_at: new Date().toISOString() };
+      m[qid] = { ...(m[qid] || {}), choice: choice ?? m[qid]?.choice ?? null, flagged: flagged ?? m[qid]?.flagged ?? false, confidence: confidence ?? m[qid]?.confidence ?? null, answered_at: new Date().toISOString() };
       this._save(); return { saved: true };
     }
     const q = all[qid];
     if (m[qid]?.choice != null) return { ...this._fb(q), choice: m[qid].choice, is_correct: m[qid].is_correct };
     const ok = q.correct === choice;
-    m[qid] = { choice, is_correct: ok, flagged: !!flagged, answered_at: new Date().toISOString() };
-    this._review(qid, ok); this._save();
-    return { ...this._fb(q), choice, is_correct: ok };
+    m[qid] = { choice, is_correct: ok, flagged: !!flagged, confidence, answered_at: new Date().toISOString() };
+    this._review(qid, ok, confidence); this._save();
+    return { ...this._fb(q), choice, is_correct: ok, confidence };
   }
   async flag(attemptId, qid, flagged) {
     const m = this.s.answers[attemptId]; m[qid] = { ...(m[qid] || { choice: null }), flagged }; this._save();
@@ -234,7 +243,7 @@ export class DemoBackend {
       if (a.mode === 'exam') {
         for (const qid of a.question_ids) {
           const x = m[qid];
-          if (x && x.choice != null) { x.is_correct = all[qid].correct === x.choice; if (!x.is_correct) this._review(qid, false); }
+          if (x && x.choice != null) { x.is_correct = all[qid].correct === x.choice; this._review(qid, x.is_correct, x.confidence ?? null); }
           else this._review(qid, false);
         }
       }
@@ -346,12 +355,34 @@ export class DemoBackend {
     this.s.schedule = Object.fromEntries(rows.map(r => [r.num, { date: r.day, start_time: r.start, end_time: r.end, location: r.location, note: r.note || '' }]));
     this._save(); return rows.length;
   }
+  // הוראה בזמן אמת: אותו חישוב כמו jit_brief בשרת, על נתוני ההדגמה
+  async jitBrief(cid, num, limit = 3) {
+    if (!this._staff()) throw new Error('not_allowed');
+    const people = (await this.cohortOverview(cid)).filter(p => !p.disabled && p.activated_at);
+    const res = new Set(people.map(p => p.id));
+    const ev = (await this.getEvents({ num, kinds: ['q'] })).filter(e => res.has(e.user_id) && e.data?.att === 'session')
+      .sort((a, b) => (a.at < b.at ? -1 : 1));
+    const first = new Map();
+    for (const e of ev) { const k = e.user_id + '|' + e.part; if (!first.has(k)) first.set(k, e); }
+    const st = {};
+    for (const e of first.values()) {
+      const x = (st[e.part] ??= { question_id: e.part, n: 0, ok: 0, cw: 0, dist: [0, 0, 0, 0] });
+      x.n++; if (e.data.ok) x.ok++; else if (e.data.conf === 2) x.cw++; x.dist[e.data.choice]++;
+    }
+    const all = await this._all();
+    const items = Object.values(st).filter(x => x.n >= 3 && x.ok / x.n < 0.8 && all[x.question_id])
+      .map(x => ({ ...x, score: 1 - x.ok / x.n + 0.5 * x.cw / x.n })).sort((a, b) => b.score - a.score).slice(0, limit)
+      .map(({ score, ...x }) => { const q = all[x.question_id]; return { ...x, stem: q.stem, options: q.options, map_topic: q.mapTopic, source: q.source,
+        correct: q.correct, explanation: q.explanation, distractor_rationale: q.distractorRationale || {} }; });
+    return { residents: res.size, answered: new Set([...first.values()].map(e => e.user_id)).size, items };
+  }
+
   async cohortOverview() {
     const people = DEMO_PEOPLE.map(([n, e, last, acc], i) => ({ id: 'p' + i, full_name: n, email: e, disabled: false, invited_at: new Date(Date.now() - 20 * DAY).toISOString(),
       activated_at: last == null ? null : new Date(Date.now() - 18 * DAY).toISOString(),
       last_seen_at: last == null ? null : new Date(Date.now() - last * DAY).toISOString(),
       answered: acc ? 40 + i * 7 : 0, correct: acc ? Math.round((40 + i * 7) * acc / 100) : 0,
-      last_practice: last == null || !acc ? null : new Date(Date.now() - last * DAY).toISOString(), exams: [], overrides: [] }));
+      last_practice: last == null || !acc ? null : new Date(Date.now() - last * DAY).toISOString(), exams: [], overrides: [], exam_time_pct: this.s.examTime?.['p' + i] || 100 }));
     return people;
   }
   async cohortTopicStats() {
@@ -391,6 +422,7 @@ export class DemoBackend {
   async lecturers() { return [{ id: 'demo-user', full_name: this.s.user?.full_name, email: this.s.user?.email, role: this.role, activated_at: new Date().toISOString() }, { id: 'demo-lec2', full_name: 'ד"ר מרצה לדוגמה', email: 'lecturer2@example.com', role: 'lecturer', activated_at: null }]; }
   async cohortLecturers() { return [{ cohort_id: 'demo', lecturer_id: 'demo-user' }]; }
   async assignLecturer() {}
+  async setExamTime(userId, pct) { (this.s.examTime ||= {})[userId] = pct; this._save(); return pct; }
   async manage(action, payload) {
     const link = () => `${location.origin}${location.pathname}#demo-link-${uid()}`;
     const exp = new Date(Date.now() + DAY).toISOString();

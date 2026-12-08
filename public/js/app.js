@@ -56,8 +56,9 @@ const VIEWS = {
   'set-password': () => import('./views/login.js'),
   welcome: () => import('./views/login.js'),
   forgot: () => import('./views/login.js'),
+  accessibility: () => import('./views/accessibility.js'),
 };
-const PUBLIC = new Set(['login', 'set-password', 'forgot', 'welcome']);
+const PUBLIC = new Set(['login', 'set-password', 'forgot', 'welcome', 'accessibility']);
 
 function parse() {
   const h = location.hash.replace(/^#\/?/, '');
@@ -90,6 +91,7 @@ function navHtml(active, due) {
     <div class="nav-group">
       ${item(['settings', 'settings', 'הגדרות'])}
       <button class="item logout" data-logout title="יציאה">${icon('logout')}<span class="txt">יציאה</span></button>
+      <a class="a11y-link txt" href="#/accessibility">הצהרת נגישות</a>
     </div></nav>`;
 }
 // טלפון: ארבעה יעדים קבועים ו"עוד", שפותח את כל השאר. כך כל מה שיש בתפריט הצד זמין גם בטלפון.
@@ -120,6 +122,7 @@ function bottomNavHtml(active, due) {
   <div class="sheet" id="more-sheet" role="dialog" aria-label="עוד" hidden>
     ${more.map(([p, ic, l]) => `<a class="sheet-item" href="#/${p}"${isCur(p) ? ' aria-current="page"' : ''}>${icon(ic)}<span>${l}</span></a>`).join('')}
     <button type="button" class="sheet-item logout" data-logout>${icon('logout')}<span>יציאה</span></button>
+    <a class="sheet-item small" href="#/accessibility"><span>הצהרת נגישות</span></a>
   </div>`;
 }
 
@@ -159,6 +162,7 @@ async function route() {
   const loader = VIEWS[r.name];
   if (!loader) return ctx.go('');
 
+  if (r.name === 'accessibility' && !ctx.profile) await loadSession().catch(() => false);
   if (!PUBLIC.has(r.name) && !ctx.profile) {
     const ok = await loadSession();
     if (!ok) return ctx.go('login');

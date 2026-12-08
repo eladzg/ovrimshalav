@@ -1,4 +1,4 @@
-import { esc, bidi, rich } from '../ui.js';
+import { esc, bidi, rich, icdAttr } from '../ui.js';
 
 export default async function glossaryView(ctx, r) {
   const items = await ctx.api.getGlossary();
@@ -17,7 +17,7 @@ export default async function glossaryView(ctx, r) {
         root.querySelector('[data-n]').textContent = `${rows.length} מונחים`;
         list.innerHTML = rows.map(i => `<div class="card tight stack" style="gap:4px">
           <div class="row between"><strong>${bidi(i.term_he)}</strong><span class="ltr muted small" dir="ltr">${esc(i.term_en)}</span></div>
-          <div class="small">${rich(i.definition)}</div>
+          <div class="small">${rich(i.definition)}</div>${icdAttr(i.definition)}
           ${i.session ? `<a class="xs" href="#/session/${i.session}">נלמד במפגש ${i.session}</a>` : ''}</div>`).join('')
           || `<div class="card empty">לא נמצא מונח. ${q ? `<a href="#/bank">חיפוש במאגר השאלות</a>` : ''}</div>`;
       };

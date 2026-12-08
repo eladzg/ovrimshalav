@@ -4,6 +4,8 @@ import { fmtShort, topicName } from './common.js';
 export default async function examsView(ctx) {
   const [exams, summary] = await Promise.all([ctx.api.getExams(), ctx.api.summary()]);
   const mine = summary.exams;
+  const xt = ctx.profile?.exam_time_pct || 100;
+  const dur = m => m >= 60 ? (m % 60 ? `${Math.floor(m / 60)} שעות ו-${Math.round(m % 60)} דקות` : `${m / 60} שעות`) : `${Math.round(m)} דקות`;
 
   // ניתוח מצטבר: הציונים של הניסיון הראשון בכל נוסח, לפי נושאי המפה
   const firsts = mine.filter(x => x.is_first && x.submitted_at);
@@ -26,7 +28,7 @@ export default async function examsView(ctx) {
     else if (prog) act = `<button class="btn sm" data-start="${e.num}">להמשך</button>`;
     else if (first) act = `<a class="btn sm secondary" href="#/result/${first.attempt_id}">לתשובות</a> <button class="btn sm ghost" data-start="${e.num}">לעשות שוב</button>`;
     else act = `<button class="btn sm" data-start="${e.num}">להתחלה</button>`;
-    return `<tr><td><strong>${esc(e.title.replace('נוסח', 'מבחן הדמיה'))}</strong><div class="xs muted">${e.demo ? '' : '150 שאלות · '}${e.duration_min >= 60 ? (e.duration_min / 60) + ' שעות' : e.duration_min + ' דקות'}</div></td>
+    return `<tr><td><strong>${esc(e.title.replace('נוסח', 'מבחן הדמיה'))}</strong><div class="xs muted">${e.demo ? '' : '150 שאלות · '}${dur(e.duration_min * xt / 100)}${xt > 100 ? ' (כולל תוספת הזמן שלכם)' : ''}</div></td>
       <td>${status}</td><td>${score} ${retake}</td><td class="row" style="gap:6px">${act}</td></tr>`;
   }).join('');
 

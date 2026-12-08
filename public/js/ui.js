@@ -1,5 +1,11 @@
 import './neural.js';
 // כלי עזר לממשק: יצירת HTML בטוח, כיווניות, אייקונים, הודעות וחלונות
+// ייחוס שרישיון ICD-11 דורש (CC BY-ND 3.0 IGO). מוצג בכל מקום שבו התוכן מזכיר ICD-11
+export const ICD_ATTR = 'ICD-11 © World Health Organization, CC BY-ND 3.0 IGO, https://icd.who.int';
+export function icdAttr(src, cls = '') {
+  const t = typeof src === 'string' ? src : JSON.stringify(src ?? '');
+  return /ICD-11/.test(t) ? `<p class="icd-attr ${cls}" dir="ltr">ICD-11 © World Health Organization, <a href="https://creativecommons.org/licenses/by-nd/3.0/igo/" target="_blank" rel="noopener">CC BY-ND 3.0 IGO</a>, <a href="https://icd.who.int" target="_blank" rel="noopener">icd.who.int</a></p>` : '';
+}
 export const LETTERS = ['א', 'ב', 'ג', 'ד'];
 
 export function esc(s) {

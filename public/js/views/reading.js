@@ -1,5 +1,5 @@
 // "הכנה בבית": פרק הקריאה המלא לפני המפגש. חלק אחד בכל פעם, עם תוכן עניינים והתקדמות שנשמרת.
-import { esc, bidi, icon, toast } from '../ui.js';
+import { esc, bidi, icon, toast, icdAttr } from '../ui.js';
 import { renderBlocks, wireBlocks } from './blocks.js';
 import { markLearned } from './common.js';
 import { trackReading } from '../analytics.js';
@@ -54,6 +54,7 @@ export async function readingTab(ctx, s, partId, focusB = null) {
       ${part.source ? `<div class="src" style="margin-top:-4px">${bidi(part.source)}</div>` : ''}
       ${idx === 0 ? `<p class="small muted legend"><span class="chip hy">חשוב לבחינה</span> נשאל הרבה בבחינות · <span class="chip verify">לאימות</span> עוד לא נבדק מול המקור · בסוף כל חלק יש שאלות קצרות לבדיקה עצמית</p>` : ''}
       ${renderBlocks(part.blocks, { tag: true })}
+      ${icdAttr(part.blocks)}
       <footer class="reading-foot">
         ${prev ? `<a class="btn ghost" href="${url(prev.id)}">${icon('chevron-right', 16)} הקודם</a>` : '<span></span>'}
         ${markBtn(part)}
@@ -69,6 +70,7 @@ export async function readingTab(ctx, s, partId, focusB = null) {
         <h2 class="part-title">${bidi(p.title)}</h2>
         ${p.source ? `<div class="src" style="margin-top:-4px">${bidi(p.source)}</div>` : ''}
         ${renderBlocks(p.blocks, { tag: true })}
+        ${icdAttr(p.blocks)}
         <div class="reading-foot">${markBtn(p)}<span class="xs muted">${k + 1 < parts.length ? 'הסימון נשמר, והקריאה ממשיכה כאן למטה' : ''}</span></div>
       </section>`).join('')}
       <footer class="reading-foot"><span class="small muted">זה סוף הפרק.</span><a class="btn" href="#/session/${s.num}/practice">לשאלות ${icon('play', 16)}</a></footer>

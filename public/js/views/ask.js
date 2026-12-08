@@ -1,6 +1,6 @@
 // "שאלו את החומר": שאלה חופשית שנענית רק מתוך פרקי הקריאה, עם הפניה לפסקה המדויקת.
 // אותו רכיב בשני מקומות: חלונית צד בעמוד מפגש (רק החומר של המפגש) ועמוד מלא (כל החומר הפתוח).
-import { esc, bidi, icon, toast } from '../ui.js';
+import { esc, bidi, icon, toast, icdAttr } from '../ui.js';
 
 const ERR = {
   daily_limit: d => `הגעתם למכסה היומית (${d?.limit ?? ''} שאלות). אפשר לשאול שוב מחר.`,
@@ -71,7 +71,7 @@ export function askPanel(ctx, { num = null, title = '' } = {}) {
       try {
         const r = await ctx.api.ask({ question: text, num, history: history.slice(-4) });
         wait.classList.remove('pending');
-        wait.innerHTML = answerHtml(r.answer, r.sources) + sourcesHtml(r.sources, num == null);
+        wait.innerHTML = answerHtml(r.answer, r.sources) + sourcesHtml(r.sources, num == null) + icdAttr(r.answer);
         history.push({ role: 'user', content: text }, { role: 'assistant', content: r.answer });
         if (r.remaining != null && r.remaining <= 5) box.querySelector('[data-foot]').insertAdjacentHTML('afterbegin', `<span>נשארו להיום ${r.remaining} שאלות. </span>`);
       } catch (e) {

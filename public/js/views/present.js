@@ -1,11 +1,13 @@
 // מצב מרצה: המסכים של המפגש נבנים מחומרי הלימוד והדיון. הערות הדובר בחלון נפרד.
-import { esc, rich, bidi, icon, LETTERS, constellation } from '../ui.js';
+import { esc, rich, bidi, icon, LETTERS, constellation, icdAttr } from '../ui.js';
 import { renderBlocks, wireBlocks } from './blocks.js';
+import { topicName } from './common.js';
 
 export default async function presentView(ctx, r) {
   if (!ctx.isStaff()) { ctx.go(''); return null; }
   const num = Number(r.params[0]);
   const notesMode = r.name === 'notes';
+  if (!notesMode && r.query?.get('jit')) return jitView(ctx, num);
   const [lect, content] = await Promise.all([ctx.api.getSessionLecturer(num), ctx.api.getSessionContent(num)]);
   const s = (ctx.sessions.length ? ctx.sessions : await ctx.api.getSessions()).find(x => x.num === num);
   if (!lect?.screens?.length) return { main: `<div class="card empty">אין מסכים מוגדרים למפגש הזה.</div>`, active: 'sessions' };
@@ -23,10 +25,7 @@ export default async function presentView(ctx, r) {
 
   if (notesMode) return notesWindow(ctx, s, seq, segs, chan, saved);
 
-  let i = Math.min(saved.i || 0, seq.length - 1), reveal = 0;
-  const segStart = saved.segStart || {};
-
-  function screenHtml(x) {
+  function screenHtml(x, reveal) {
     const learn = content?.learn || {}, disc = content?.discussion || {};
     switch (x.kind) {
       case 'title': return `${constellation(num)}<div class="xs" style="color:#A9B3C2;font-size:1.2rem">מפגש ${num} · ${esc(s.date.split('-').reverse().join('/'))}</div><h1>${bidi(x.title || s.title)}</h1>${x.subtitle ? `<p class="big" style="color:#CBD3DE">${rich(x.subtitle)}</p>` : ''}`;
@@ -36,7 +35,7 @@ export default async function presentView(ctx, r) {
       case 'block': {
         const sec = (learn.sections || []).find(z => z.id === x.ref);
         const blocks = sec ? (x.blocks ? x.blocks.map(k => sec.blocks[k]) : sec.blocks) : [];
-        return `<h2>${bidi(x.title || sec?.title || '')}</h2><div class="learn" style="font-size:clamp(1rem,.6rem + 1vw,1.6rem)">${renderBlocks(blocks.filter(Boolean))}</div>`;
+        return `<h2>${bidi(x.title || sec?.title || '')}</h2><div class="learn" style="font-size:clamp(1rem,.6rem + 1vw,1.6rem)">${renderBlocks(blocks.filter(Boolean))}</div>${icdAttr(blocks)}`;
       }
       case 'case': {
         const c = (disc.cases || [])[x.ref ?? 0];
@@ -53,8 +52,46 @@ export default async function presentView(ctx, r) {
   }
   const maxReveal = x => x.kind === 'points' && x.stepwise ? x.points.length - 1 : x.kind === 'case' ? ((content?.discussion?.cases || [])[x.ref ?? 0]?.stages.length ?? 1) - 1 : x.kind === 'check' ? 1 : 0;
 
+  return presenter(ctx, { num, seq, segs, chan, saved, KEY, screenHtml, maxReveal, notes: true });
+}
+
+// הוראה בזמן אמת: שלושת המושגים שהמחזור פספס בשאלות ההכנה, כמסכי פתיחה למפגש
+async function jitView(ctx, num) {
+  const cohorts = await ctx.api.cohorts().catch(() => []);
+  const cid = localStorage.getItem('stagea-cohort') || cohorts[0]?.id;
+  const brief = cid ? await ctx.api.jitBrief(cid, num).catch(() => null) : null;
+  const items = brief?.items || [];
+  const back = `<a class="btn" href="#/session/${num}/lecturer">חזרה ללשונית המרצה</a>`;
+  if (!items.length) return { active: 'sessions', title: `חיזוק לפני מפגש ${num}`, main: `<div class="card empty stack"><p>עוד אין מספיק תשובות לשאלות ההכנה של המפגש כדי לבנות שקפי חיזוק (צריך לפחות 3 מתמחים לשאלה).</p>${back}</div>` };
+  const seq = items.map((it, k) => ({ ...it, kind: 'jit', k, seg: 0, title: topicName(ctx.topics, it.map_topic) }));
+  const segs = [{ title: 'חיזוק לפני המפגש', min: Math.max(5, items.length * 4) }];
+  const KEY = 'stagea-jit-' + num;
+  const chan = new BroadcastChannel(KEY);
+  const saved = JSON.parse(sessionStorage.getItem(KEY) || '{}');
+  const P = x => `${Math.round(x * 100)}%`;
+  function screenHtml(x, reveal) {
+    const top = x.dist.map((c, i) => [c, i]).filter(([, i]) => i !== x.correct).sort((a, b) => b[0] - a[0])[0];
+    const why = top && x.distractor_rationale?.[top[1]];
+    return `<div style="color:#A9B3C2;font-size:1.1rem">מושג ${x.k + 1} מתוך ${seq.length} · ${esc(x.title)}</div>
+      <h2 style="font-size:clamp(1.3rem,.9rem + 1.6vw,2.4rem);line-height:1.4">${rich(x.stem)}</h2>
+      <div class="opts jit">${x.options.map((o, k) => {
+        const sh = x.n ? x.dist[k] / x.n : 0;
+        const cls = reveal >= 1 && k === x.correct ? 'correct' : reveal >= 2 && top && k === top[1] && top[0] ? 'tempt' : '';
+        return `<div class="${cls}"><b>${LETTERS[k]}</b><span style="flex:1">${rich(o)}</span><span class="share" aria-label="${P(sh)} בחרו בתשובה הזו"><i style="width:${Math.round(sh * 100)}%"></i><em>${P(sh)}</em></span></div>`;
+      }).join('')}</div>
+      <div class="jit-stat">${P(x.ok / x.n)} מהמחזור ענו נכון${x.cw ? ` · ${P(x.cw / x.n)} טעו והיו בטוחים בתשובה` : ''} · ${x.n} מתמחים ענו</div>
+      ${reveal >= 1 ? `<div class="big jit-why" style="max-width:60ch">${rich(x.explanation)}</div>` : '<div style="color:#A9B3C2">רווח לחשיפת התשובה וההסבר</div>'}
+      ${reveal >= 2 && why ? `<div class="big hy-line" style="max-width:60ch"><strong>למה ${LETTERS[top[1]]}' מושכת:</strong> ${rich(why)}</div>` : ''}`;
+  }
+  const maxReveal = x => { const top = x.dist.map((c, i) => [c, i]).filter(([, i]) => i !== x.correct).sort((a, b) => b[0] - a[0])[0]; return top && x.distractor_rationale?.[top[1]] ? 2 : 1; };
+  return presenter(ctx, { num, seq, segs, chan, saved, KEY, screenHtml, maxReveal, notes: false, title: `חיזוק לפני מפגש ${num}` });
+}
+
+function presenter(ctx, { num, seq, segs, chan, saved, KEY, screenHtml, maxReveal, notes, title }) {
+  let i = Math.min(saved.i || 0, seq.length - 1), reveal = 0;
+  const segStart = saved.segStart || {};
   return {
-    bare: true, title: `מצב מרצה · מפגש ${num}`,
+    bare: true, title: title || `מצב מרצה · מפגש ${num}`,
     main: `<div class="present" data-theme="dark" tabindex="-1">
       <div class="stage" data-stage><div class="screen" data-screen></div></div>
       <div class="bar">
@@ -64,7 +101,7 @@ export default async function presentView(ctx, r) {
         <span class="seg" data-seg></span>
         <span class="dots" data-dots aria-hidden="true"></span>
         <span class="clock" data-clock title="זמן שנותר לחלק הנוכחי"></span>
-        <button data-notes>${icon('screen', 18)} ההערות שלי (חלון נפרד)</button>
+        ${notes ? `<button data-notes>${icon('screen', 18)} ההערות שלי (חלון נפרד)</button>` : ''}
         <button data-fs aria-label="מסך מלא">⛶</button>
       </div></div>`,
     mount(root) {
@@ -73,7 +110,7 @@ export default async function presentView(ctx, r) {
       const draw = () => {
         const x = seq[i];
         if (!segStart[x.seg]) segStart[x.seg] = Date.now();
-        scr.innerHTML = screenHtml(x);
+        scr.innerHTML = screenHtml(x, reveal);
         wireBlocks(scr);
         root.querySelector('[data-seg]').textContent = `${segs[x.seg]?.title || ''} · מסך ${i + 1} מתוך ${seq.length}`;
         root.querySelector('[data-dots]').innerHTML = seq.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
@@ -106,7 +143,7 @@ export default async function presentView(ctx, r) {
         else if (['ArrowRight', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
         else if (e.key === 'Escape' && !document.fullscreenElement) exit();
         else if (e.key.toLowerCase() === 'f') document.fullscreenElement ? document.exitFullscreen() : pres.requestFullscreen?.();
-        else if (e.key.toLowerCase() === 'n') window.open(`${location.pathname}#/notes/${num}`, 'stagea-notes', 'width=720,height=820');
+        else if (notes && e.key.toLowerCase() === 'n') window.open(`${location.pathname}#/notes/${num}`, 'stagea-notes', 'width=720,height=820');
       };
       document.addEventListener('keydown', onKey);
       let sx = null;

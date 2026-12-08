@@ -20,7 +20,7 @@ export async function flushQueue(api) {
     for (const item of read()) {
       try {
         if (item.type === 'flag') await api.flag(item.attemptId, item.qid, item.flagged);
-        else await api.answer(item.attemptId, item.qid, item.choice, { flagged: item.flagged, index: item.index });
+        else await api.answer(item.attemptId, item.qid, item.choice, { flagged: item.flagged, index: item.index, confidence: item.confidence ?? null });
         sent++;
         write(read().filter(x => !(x.attemptId === item.attemptId && x.qid === item.qid && x.type === item.type)));
       } catch (e) {

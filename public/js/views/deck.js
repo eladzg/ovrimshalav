@@ -1,6 +1,6 @@
 // "המפגש": חומר המפגש כמצגת עם שקפים, מעבר בחיצים ומסך מלא. יש גם תצוגה של דף אחד רציף.
 import { sessionWhen } from './calendar.js';
-import { esc, bidi, rich, icon, constellation } from '../ui.js';
+import { esc, bidi, rich, icon, constellation, icdAttr } from '../ui.js';
 import { renderBlocks, wireBlocks } from './blocks.js';
 import { markLearned, fmtShort } from './common.js';
 import { trackDeck } from '../analytics.js';
@@ -62,7 +62,7 @@ export function deckTab(ctx, s, learn, view) {
         <button class="btn ghost" data-go="0">חזרה להתחלה</button></div></div>`;
     const sec = sections[x.si];
     const first = x.blocks[0]?.type === 'h' ? '' : `<h2>${bidi(sec.title)}${x.of > 1 ? ` <span class="cont">${x.k + 1}/${x.of}</span>` : ''}</h2>`;
-    return `${first}${renderBlocks(x.blocks)}`;
+    return `${first}${renderBlocks(x.blocks)}${icdAttr(x.blocks)}`;
   };
 
   // פס התקדמות לפי סעיפים: כל קטע לחיץ ומוביל לשקף הראשון של הסעיף
@@ -154,7 +154,7 @@ export function deckTab(ctx, s, learn, view) {
 // אותו חומר כדף רציף, להדפסה או לחיפוש
 function pageView(s, learn) {
   const toc = `<nav class="row" aria-label="תוכן החומר" style="gap:6px"><span class="small muted">בחומר הזה:</span>${learn.sections.map((x, k) => `<a class="chip gray" href="#sec-${esc(x.id)}" data-jump="${esc(x.id)}">${k + 1}. ${bidi(x.title)}</a>`).join('')}</nav>`;
-  const sections = learn.sections.map(x => `<section id="sec-${esc(x.id)}" class="stack" style="gap:12px"><h2>${bidi(x.title)}</h2>${renderBlocks(x.blocks)}${x.source ? `<div class="src">${bidi(x.source)}</div>` : ''}</section>`).join('<hr class="sep">');
+  const sections = learn.sections.map(x => `<section id="sec-${esc(x.id)}" class="stack" style="gap:12px"><h2>${bidi(x.title)}</h2>${renderBlocks(x.blocks)}${icdAttr(x.blocks)}${x.source ? `<div class="src">${bidi(x.source)}</div>` : ''}</section>`).join('<hr class="sep">');
   return {
     body: `<p class="small"><a href="#/session/${s.num}/learn">חזרה לתצוגת שקפים</a></p><article class="card learn stack lg">${toc}${sections}</article>`,
     mount(root) {

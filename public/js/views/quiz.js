@@ -1,5 +1,5 @@
 // מנוע המבחנים: מצב תרגול (משוב מיידי) ומצב בחינה (טיימר, סימון, הגשה)
-import { esc, rich, bidi, icon, toast, confirmBox, LETTERS } from '../ui.js';
+import { esc, rich, bidi, icon, toast, confirmBox, LETTERS, icdAttr } from '../ui.js';
 import { enqueue, pendingFor, isNetwork } from '../offline.js';
 import { topicName } from './common.js';
 import { setDue } from '../app.js';
@@ -19,7 +19,7 @@ export default async function quizView(ctx, r) {
   }
   const exam = a.mode === 'exam';
   const ans = {};   // qid -> { choice, flagged, fb }
-  state.answers.forEach(x => ans[x.question_id] = { choice: x.choice, flagged: x.flagged, is_correct: x.is_correct });
+  state.answers.forEach(x => ans[x.question_id] = { choice: x.choice, flagged: x.flagged, is_correct: x.is_correct, conf: x.confidence ?? null });
   pendingFor(id).forEach(p => { ans[p.qid] = { ...(ans[p.qid] || {}), ...(p.type === 'flag' ? { flagged: p.flagged } : { choice: p.choice, pending: true }) }; });
   if (!exam) {
     const rev = await api.review(id).catch(() => ({ items: [] }));
@@ -72,7 +72,7 @@ export default async function quizView(ctx, r) {
         if (x.sent || !q) return; x.sent = true;
         const words = (q.stem + ' ' + q.options.join(' ')).split(/\s+/).length;
         track('q', q.session ?? null, qid, { att: a.kind, attempt: id, ex: q.exam ?? null, mt: q.map_topic, diff: q.difficulty || null,
-          sec: x.sec, fb: x.fb, picks: x.picks.slice(0, 12), choice, ok, key, fast: choice != null && x.sec < Math.max(6, Math.round(words * 0.12)) });
+          sec: x.sec, fb: x.fb, picks: x.picks.slice(0, 12), choice, ok, key, conf: ans[qid]?.conf ?? null, fast: choice != null && x.sec < Math.max(6, Math.round(words * 0.12)) });
       };
       const emitAnswered = (exceptCurrent) => {
         if (exam) return;
@@ -93,6 +93,25 @@ export default async function quizView(ctx, r) {
         root.querySelector('[data-pos]').textContent = `שאלה ${idx + 1} מתוך ${n}`;
       }
 
+      // מה מנוע החזרה עושה עם התשובה, לפי הביטחון שסומן
+      function confNote(ok, c) {
+        if (c == null) return '';
+        const t = !ok && c === 2 ? 'טעות בביטחון מלא היא הטעות שכדאי לתקן ראשונה. השאלה תחזור מחר, ראשונה בתור.'
+          : !ok ? 'השאלה תחזור לחזרה מחר.'
+          : c === 0 ? 'ניחשתם נכון. השאלה תחזור בעוד יומיים, כדי לוודא שזה ידע ולא מזל.'
+          : c === 1 ? 'נכון, אבל עם היסוס. השאלה תחזור בעוד כמה ימים.' : '';
+        return t ? `<div class="conf-note small">${t}</div>` : '';
+      }
+      const CONF = [[2, 'בטוחים'], [1, 'נראה לנו'], [0, 'מנחשים']];
+      function confRow(x, exam) {
+        const sel = exam ? x.choice : x.sel;
+        if (sel == null) return '';
+        return `<div class="conf" role="group" aria-label="עד כמה אתם בטוחים בתשובה">
+          <span class="small">${exam ? 'עד כמה אתם בטוחים? (רשות)' : 'עד כמה אתם בטוחים בתשובה?'}</span>
+          <div class="conf-btns">${CONF.map(([v, l]) => `<button class="btn sm ${x.conf === v ? 'secondary' : 'ghost'}" data-conf="${v}" aria-pressed="${x.conf === v}">${l}</button>`).join('')}</div>
+        </div>`;
+      }
+
       function feedbackHtml(fb, choice) {
         const ok = fb.correct_index === choice;
         const dr = fb.distractor_rationale || {};
@@ -100,7 +119,8 @@ export default async function quizView(ctx, r) {
           .map(k => `<div><strong>${LETTERS[k]}'</strong> – ${rich(dr[k])}</div>`).join('');
         return `<div class="feedback">
           <div class="verdict ${ok ? 'ok' : 'bad'}">${ok ? 'נכון.' : `לא נכון. התשובה הנכונה היא ${LETTERS[fb.correct_index]}'.`}</div>
-          <div class="why">${rich(fb.explanation)}</div>
+          ${confNote(ok, ans[a.question_ids[idx]]?.conf)}
+          <div class="why">${rich(fb.explanation)}</div>${icdAttr([fb.explanation, fb.distractor_rationale])}
           ${why ? `<div class="dr">${why}</div>` : ''}
           <div class="row between xs"><span class="src">${bidi(fb.source?.book || '')}${fb.source?.chapter ? `, ${bidi(fb.source.chapter)}` : ''}</span>
             <span class="muted">${esc(topicName(ctx.topics, fb.map_topic))}</span></div>
@@ -123,10 +143,12 @@ export default async function quizView(ctx, r) {
             ${q.options.map((o, i) => {
               let cls = '';
               if (answered && fb) { if (i === fb.correct_index) cls = 'correct'; else if (i === x.choice) cls = 'wrong'; }
-              const pressed = exam && x.choice === i;
+              const pressed = exam ? x.choice === i : x.sel === i;
+              if (!answered && !exam && x.sel === i) cls = 'selected';
               return `<button class="opt ${cls}" data-opt="${i}" ${answered ? 'disabled' : ''} aria-pressed="${pressed}"><span class="letter">${LETTERS[i]}</span><span>${rich(o)}</span></button>`;
             }).join('')}
           </div>
+          ${!answered ? confRow(x, exam) : ''}
           ${answered && fb ? feedbackHtml(fb, x.choice) : ''}
           ${answered && !fb && x.pending ? '<div class="alert">אין כרגע אינטרנט. התשובה נשמרה, וההסבר יופיע כשהחיבור יחזור.</div>' : ''}
           <div class="row between">
@@ -136,27 +158,50 @@ export default async function quizView(ctx, r) {
         renderNav();
       }
 
-      async function choose(i) {
+      // בתרגול: בחירה מסמנת תשובה, והשליחה נעשית בלחיצה על רמת הביטחון
+      function choose(i) {
+        const qid = a.question_ids[idx]; const x = ans[qid] || {};
+        if (exam) return commit(i, x.conf ?? null);
+        if (x.choice != null || busy) return;
+        if (x.sel !== i) QA(qid).picks.push(i);
+        ans[qid] = { ...x, sel: i };
+        renderQ();
+        qBox.querySelector('.conf button')?.focus();
+      }
+      async function setConf(v) {
+        const qid = a.question_ids[idx]; const x = ans[qid] || {};
+        if (exam) {
+          if (x.choice == null) return;
+          ans[qid] = { ...x, conf: v }; renderQ();
+          try { await ctx.api.answer(id, qid, x.choice, { index: idx, confidence: v }); }
+          catch (e) { if (isNetwork(e)) enqueue({ type: 'answer', attemptId: id, qid, choice: x.choice, index: idx, confidence: v }); }
+          return;
+        }
+        if (x.sel == null || x.choice != null) return;
+        ans[qid] = { ...x, conf: v };
+        return commit(x.sel, v, true);
+      }
+      async function commit(i, conf, fromConf = false) {
         if (busy) return;
         const qid = a.question_ids[idx]; const x = ans[qid] || {};
         if (!exam && x.choice != null) return;
         busy = true;
-        if (x.choice !== i) QA(qid).picks.push(i);
+        if (exam && x.choice !== i) QA(qid).picks.push(i);
         if (exam) {
           ans[qid] = { ...x, choice: i };
           renderQ();
-          try { await ctx.api.answer(id, qid, i, { index: idx }); }
+          try { await ctx.api.answer(id, qid, i, { index: idx, confidence: conf }); }
           catch (e) {
-            if (isNetwork(e)) { enqueue({ type: 'answer', attemptId: id, qid, choice: i, index: idx }); ans[qid].pending = true; }
+            if (isNetwork(e)) { enqueue({ type: 'answer', attemptId: id, qid, choice: i, index: idx, confidence: conf }); ans[qid].pending = true; }
             else if (e.message?.includes('time_over')) { toast('הזמן הסתיים'); return finish(true); }
             else toast('השמירה נכשלה: ' + e.message);
           }
         } else {
           try {
-            const fb = await ctx.api.answer(id, qid, i, { index: idx });
-            ans[qid] = { choice: fb.choice, is_correct: fb.is_correct, fb };
+            const fb = await ctx.api.answer(id, qid, i, { index: idx, confidence: conf });
+            ans[qid] = { choice: fb.choice, is_correct: fb.is_correct, conf: fb.confidence ?? conf, fb };
           } catch (e) {
-            if (isNetwork(e)) { enqueue({ type: 'answer', attemptId: id, qid, choice: i, index: idx }); ans[qid] = { choice: i, pending: true }; }
+            if (isNetwork(e)) { enqueue({ type: 'answer', attemptId: id, qid, choice: i, index: idx, confidence: conf }); ans[qid] = { choice: i, conf, pending: true }; }
             else { toast('הבדיקה נכשלה: ' + e.message); }
           }
           renderQ();
@@ -195,6 +240,7 @@ export default async function quizView(ctx, r) {
       root.addEventListener('click', async e => {
         const t = e.target.closest('button'); if (!t) return;
         if (t.dataset.opt != null) return choose(Number(t.dataset.opt));
+        if (t.dataset.conf != null) return setConf(Number(t.dataset.conf));
         if (t.dataset.go != null) return go(Number(t.dataset.go));
         if ('prev' in t.dataset) return go(idx - 1);
         if ('next' in t.dataset) {

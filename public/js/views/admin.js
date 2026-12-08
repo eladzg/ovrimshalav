@@ -171,12 +171,19 @@ function moreModal(ctx, p, sessions, exams, cohorts = [], cid = null) {
       ${others.length ? `<div class="row" style="gap:8px"><select class="input" data-cto style="flex:1" aria-label="מחזור חדש">${others.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
         <button class="btn secondary" data-move>העברה למחזור</button></div>` : ''}
       <button class="btn secondary" data-ov>${icon('lock', 16)} פתיחת חומר לפני המועד</button>
+      <div class="row" style="gap:8px"><label for="xt" class="small" style="flex:1">תוספת זמן בבחינות (התאמת נגישות)</label>
+        <select class="input" id="xt" data-xt style="width:auto">${[[100, 'ללא'], [125, '25%'], [150, '50%'], [200, 'פי 2']].map(([v, l]) => `<option value="${v}" ${(p.exam_time_pct || 100) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <button class="btn ghost" data-dis>${p.disabled ? 'להחזיר את הגישה' : 'להשבית את הגישה (אפשר להחזיר אחר כך)'}</button>
       <button class="btn danger" data-del>${icon('x', 16)} מחיקת החשבון וכל הנתונים</button>
       <button class="btn ghost" data-close>סגירה</button>
     </div>`, {
     onMount: (m, close) => {
       m.querySelector('[data-ov]').onclick = () => { close(); overrideModal(ctx, p, sessions, exams); };
+      m.querySelector('[data-xt]').onchange = async e => {
+        const v = Number(e.target.value);
+        try { await ctx.api.setExamTime(p.id, v); p.exam_time_pct = v; toast(v === 100 ? 'הזמן בבחינות חזר לרגיל' : 'תוספת הזמן נשמרה. היא תחול מהבחינה הבאה שתתחיל'); }
+        catch (err) { toast('השמירה נכשלה: ' + (err.code || err.message)); }
+      };
       m.querySelector('[data-move]')?.addEventListener('click', async () => {
         const to = m.querySelector('[data-cto]').value;
         try { await ctx.api.manage('set_cohort', { user_id: p.id, cohort_id: to }); close(); toast('המתמחה הועבר למחזור ' + (cohorts.find(c => c.id === to)?.name || '')); ctx.refresh(); }

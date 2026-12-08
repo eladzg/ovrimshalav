@@ -108,7 +108,8 @@ export default async function loginView(ctx, r) {
         <p class="small">רוצים להתרשם? אפשר להיכנס כמתמחה לדוגמה, ללא הרשמה.</p>
         <button type="button" class="btn secondary" data-demo>כניסה להתנסות</button>
         <div class="alert bad hidden" data-demo-err></div>
-      </div></div></div>`,
+      </div>
+      <a class="a11y-link" href="#/accessibility">הצהרת נגישות</a></div></div>`,
     mount(root) {
       root.querySelector('#em').focus();
       root.querySelector('[data-demo]').onclick = async e => {

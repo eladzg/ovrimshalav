@@ -1,4 +1,4 @@
-import { esc, rich, bidi, icon, pct, LETTERS } from '../ui.js';
+import { esc, rich, bidi, icon, pct, LETTERS, icdAttr } from '../ui.js';
 import { topicName, markDailyDone } from './common.js';
 
 export default async function resultView(ctx, r) {
@@ -29,7 +29,7 @@ export default async function resultView(ctx, r) {
       <div class="body">
         <div class="stem" style="font-size:1rem">${rich(q.stem)}</div>
         <div class="options">${q.options.map((o, k) => `<div class="opt ${k === it.correct_index ? 'correct' : k === it.choice ? 'wrong' : ''}" style="cursor:default"><span class="letter">${LETTERS[k]}</span><span>${rich(o)}</span></div>`).join('')}</div>
-        <p class="small">${it.choice == null ? '<strong>לא נענתה.</strong> ' : ''}${rich(it.explanation || '')}</p>
+        <p class="small">${it.choice == null ? '<strong>לא נענתה.</strong> ' : ''}${rich(it.explanation || '')}</p>${icdAttr(it.explanation)}
         <div class="small muted stack" style="gap:2px">${Object.keys(dr).filter(k => Number(k) !== it.correct_index).map(k => `<div><strong>${LETTERS[k]}'</strong> – ${rich(dr[k])}</div>`).join('')}</div>
         <div class="row between xs"><span class="src">${bidi(it.source?.book || '')}${it.source?.chapter ? ', ' + bidi(it.source.chapter) : ''}</span><span class="muted">נושא ${it.map_topic}</span></div>
       </div></details>`;

@@ -115,7 +115,11 @@ export function mountTts(root, { onEnd, autoStart = false } = {}) {
     if (state === 'idle') { const vis = blocks.findIndex(b => b.getBoundingClientRect().bottom > 80); i = autoStart || vis < 0 ? 0 : vis; k = 0; list = null; }
     gen++; if (synth.speaking || synth.pending) synth.cancel(); state = 'playing'; ui();
     blocks[i]?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    clearInterval(keep); keep = setInterval(() => { if (!document.body.contains(bar)) { finish(false); } }, 1000);
+    // בחלק מהדפדפנים (אייפון) רשימת הקולות מתמלאת רק אחרי שהדיבור התחיל, ואין אירוע שמודיע על כך: בודקים כל שנייה
+    clearInterval(keep); keep = setInterval(() => {
+      if (!document.body.contains(bar)) return finish(false);
+      const n = (V?.heList || []).length; V = voices(); if (V.heList.length !== n) ui();
+    }, 1000);
     started = false;
     speakNext();
     // אם אחרי כמה שניות לא התחיל דיבור: באייפון זה לרוב המתג הצדדי במצב שקט

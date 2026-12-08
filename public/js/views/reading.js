@@ -4,6 +4,7 @@ import { renderBlocks, wireBlocks } from './blocks.js';
 import { markLearned } from './common.js';
 import { trackReading } from '../analytics.js';
 import { setLast } from '../last.js';
+import { ttsBar, mountTts } from '../tts.js';
 
 // המקום האחרון בקריאה: נשמר בדפדפן בזמן הגלילה, ומושווה למדידת הקריאה בשרת (כדי להמשיך גם ממכשיר אחר)
 const POS_KEY = n => 'stagea-pos-' + n;
@@ -72,6 +73,7 @@ export async function readingTab(ctx, s, partId, focusB = null) {
       <div class="xs muted">חלק ${idx + 1} מתוך ${parts.length} · כ-${part.minutes} דקות קריאה</div>
       <h2 class="part-title">${bidi(part.title)}</h2>
       ${part.source ? `<div class="src" style="margin-top:-4px">${bidi(part.source)}</div>` : ''}
+      ${ttsBar()}
       ${idx === 0 ? `<p class="small muted legend"><span class="chip hy">חשוב לבחינה</span> נשאל הרבה בבחינות · <span class="chip verify">לאימות</span> עוד לא נבדק מול המקור · בסוף כל חלק יש שאלות קצרות לבדיקה עצמית</p>` : ''}
       ${renderBlocks(part.blocks, { tag: true })}
       ${icdAttr(part.blocks)}
@@ -85,6 +87,7 @@ export async function readingTab(ctx, s, partId, focusB = null) {
   const legend = `<p class="small muted legend"><span class="chip hy">חשוב לבחינה</span> נשאל הרבה בבחינות · <span class="chip verify">לאימות</span> עוד לא נבדק מול המקור · בסוף כל חלק יש שאלות קצרות לבדיקה עצמית</p>`;
   const longArticle = `<article class="card learn reading-body reading-all" id="reading-part">
       ${legend}
+      ${ttsBar()}
       ${parts.map((p, k) => `<section class="reading-sec" id="part-${esc(p.id)}" data-sec="${esc(p.id)}" data-apart="${esc(p.id)}">
         <div class="xs muted">חלק ${k + 1} מתוך ${parts.length} · כ-${p.minutes} דקות קריאה</div>
         <h2 class="part-title">${bidi(p.title)}</h2>
@@ -101,6 +104,10 @@ export async function readingTab(ctx, s, partId, focusB = null) {
     mount(root) {
       wireBlocks(root);
       trackReading(root, s.num);
+      // הקראה בקול: בסוף חלק ממשיכים לבא אחריו (בעמוד הרציף פשוט ממשיכים בגלילה)
+      const TTS_NEXT = 'stagea-tts-next';
+      const auto = !all && sessionStorage.getItem(TTS_NEXT) === part.id; sessionStorage.removeItem(TTS_NEXT);
+      mountTts(root.querySelector('#reading-part'), { autoStart: auto, onEnd: all ? null : () => { if (next) { sessionStorage.setItem(TTS_NEXT, next.id); ctx.go(`session/${s.num}/prep/${next.id}`); } } });
       // שמירת המקום: הפסקה שחוצה את השליש העליון של המסך
       let tPos = 0;
       const onScroll = () => {

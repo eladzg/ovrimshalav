@@ -775,3 +775,9 @@ html[data-spacing="wide"] p, html[data-spacing="wide"] li, html[data-spacing="wi
 .src-q { margin: 10px 0 0; padding: 8px 12px; border-inline-start: 3px solid var(--hy); background: color-mix(in srgb, var(--surface) 55%, transparent); border-radius: 6px; }
 .src-q blockquote { margin: 0; font-size: .92rem; line-height: 1.55; text-align: left; color: var(--navy); }
 .src-q figcaption { margin-top: 4px; font-size: .78rem; color: var(--ink-3); }
+/* הקראה בקול */
+.tts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.tts .tts-rate { display: inline-flex; align-items: center; gap: 6px; }
+.tts .tts-rate[hidden] { display: none; }
+.tts select.input { width: auto; padding: 4px 8px; min-height: 32px; }
+.tts-on { background: var(--ice); box-shadow: 0 0 0 6px var(--ice); border-radius: 4px; transition: background .2s; }

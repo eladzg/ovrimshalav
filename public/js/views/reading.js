@@ -4,6 +4,23 @@ import { renderBlocks, wireBlocks } from './blocks.js';
 import { markLearned } from './common.js';
 import { trackReading } from '../analytics.js';
 
+// המקום האחרון בקריאה: נשמר בדפדפן בזמן הגלילה, ומושווה למדידת הקריאה בשרת (כדי להמשיך גם ממכשיר אחר)
+const POS_KEY = n => 'stagea-pos-' + n;
+function readPos(n) { try { return JSON.parse(localStorage.getItem(POS_KEY(n)) || 'null'); } catch { return null; } }
+async function lastPosition(ctx, num, parts) {
+  const local = readPos(num);
+  let server = null;
+  try {
+    const ev = (await ctx.api.getEvents({ num, kinds: ['read'], user: ctx.api.uid })).filter(e => e.data?.depth >= 0 && e.part);
+    const e = ev.sort((a, b) => (a.at < b.at ? 1 : -1))[0];
+    if (e) server = { part: e.part, b: e.data.depth, at: e.at };
+  } catch { /* בלי חיבור: רק מה שבדפדפן */ }
+  const ok = x => x && parts.some(p => p.id === x.part);
+  // מדידת השרת נשלחת רגע אחרי היציאה מהעמוד, ולכן היא גוברת רק כשהיא חדשה בהרבה (קריאה ממכשיר אחר)
+  if (ok(local) && (!ok(server) || new Date(server.at) - new Date(local.at) < 3 * 60000)) return local;
+  return ok(server) ? server : null;
+}
+
 const hours = m => m < 60 ? `${m} דקות` : (m % 60 < 8 ? `כ-${Math.round(m / 60)} שעות` : `כ-${Math.floor(m / 60)} שעות ו-${m % 60} דקות`);
 
 export async function readingTab(ctx, s, partId, focusB = null) {
@@ -20,6 +37,8 @@ export async function readingTab(ctx, s, partId, focusB = null) {
   const part = parts[idx];
   const left = parts.filter(p => !done.has(p.id)).reduce((a, p) => a + p.minutes, 0);
   const url = id => `#/session/${s.num}/prep/${id}`;
+  const pos = !partId && !all && done.size < parts.length ? await lastPosition(ctx, s.num, parts) : null;
+  const resumeHref = pos ? `${url(pos.part)}?b=${Number(pos.b) || 0}` : url(firstUnread.id);
   const markBtn = p => `<button class="btn ${done.has(p.id) ? 'secondary' : ''}" data-markread="${esc(p.id)}" aria-pressed="${done.has(p.id)}">${done.has(p.id) ? `${icon('check', 16)} סימנת שקראת` : 'סיימתי את החלק הזה'}</button>`;
 
   const head = `<section class="card reading-head">
@@ -31,7 +50,7 @@ export async function readingTab(ctx, s, partId, focusB = null) {
       <div class="reading-meter">
         <div class="row between small"><span data-count>קראת ${done.size} מתוך ${parts.length} חלקים</span><span class="muted" data-left>${left ? `נשארו ${hours(left)}` : 'סיימת את כל הפרק'}</span></div>
         <div class="progress" aria-hidden="true"><span data-bar style="width:${Math.round(100 * done.size / parts.length)}%"></span></div>
-        ${!partId && !all && done.size && done.size < parts.length ? `<a class="btn secondary" href="${url(firstUnread.id)}" style="align-self:flex-start">להמשיך מאיפה שעצרתי</a>` : ''}
+        ${!partId && !all && (done.size || pos) && done.size < parts.length ? `<a class="btn secondary" href="${resumeHref}" style="align-self:flex-start">להמשיך מאיפה שעצרתי</a>` : ''}
       </div>
     </section>`;
 
@@ -81,6 +100,17 @@ export async function readingTab(ctx, s, partId, focusB = null) {
     mount(root) {
       wireBlocks(root);
       trackReading(root, s.num);
+      // שמירת המקום: הפסקה שחוצה את השליש העליון של המסך
+      let tPos = 0;
+      const onScroll = () => {
+        if (!document.body.contains(root.querySelector('.reading'))) return window.removeEventListener('scroll', onScroll);
+        if (Date.now() - tPos < 700) return; tPos = Date.now();
+        const line = innerHeight * 0.3; let hit = null;
+        for (const el of root.querySelectorAll('[data-apart] [data-b]')) { if (el.getBoundingClientRect().top <= line) hit = el; else break; }
+        if (!hit) return;
+        try { localStorage.setItem(POS_KEY(s.num), JSON.stringify({ part: hit.closest('[data-apart]').dataset.apart, b: Number(hit.dataset.b), at: new Date().toISOString() })); } catch { /* */ }
+      };
+      window.addEventListener('scroll', onScroll, { passive: true });
       const tocEl = root.querySelector('[data-toc]');
       if (window.matchMedia('(max-width: 1023px)').matches) tocEl.open = false;
       if (partId) setTimeout(() => {

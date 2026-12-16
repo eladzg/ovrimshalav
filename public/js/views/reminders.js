@@ -9,6 +9,9 @@ const ERR = {
   demo: 'במצב הדגמה אין תצוגה מקדימה. באתר האמיתי כאן מופיע מה כל מתמחה יקבל.',
   not_allowed: 'אין לכם הרשאה למחזור הזה.',
   email_not_configured: 'שירות המיילים עוד לא הוגדר בשרת (EMAIL_PROVIDER, EMAIL_API_KEY, EMAIL_FROM).',
+  jwt_on: 'הפונקציה reminders דורשת JWT. ב-Supabase צריך לכבות בה את Verify JWT.',
+  network: 'לא הצלחנו להגיע לפונקציה reminders. כנראה שהיא עוד לא הועלתה ל-Supabase, או שהשם שלה שונה מ-reminders.',
+  server_error: 'הפונקציה נכשלה בשרת. הפירוט מופיע ביומני הפונקציה ב-Supabase.',
   nothing_to_send: 'אין מה לשלוח למתמחה הזה בתאריך הזה.',
 };
 const todayIL = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date());
@@ -96,7 +99,7 @@ export async function adminReminders(ctx, cid) {
             x.disabled = false;
           });
         } catch (err) {
-          out.innerHTML = `<div class="alert ${err.code === 'demo' ? '' : 'bad'}">${esc(ERR[err.code] || 'לא הצלחנו לחשב את התצוגה המקדימה: ' + err.message)}</div>`;
+          out.innerHTML = `<div class="alert ${err.code === 'demo' ? '' : 'bad'}">${esc(ERR[err.code] || 'לא הצלחנו לחשב את התצוגה המקדימה: ' + err.message)}${err.detail?.detail && ERR[err.code] ? `<div class="xs ltr" style="margin-top:6px">${esc(err.detail.detail)}</div>` : ''}</div>`;
         }
         b.disabled = false;
       };

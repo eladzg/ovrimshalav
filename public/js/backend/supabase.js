@@ -121,7 +121,8 @@ export class SupabaseBackend {
     if (error) {
       let detail = null;
       try { detail = await error.context?.json?.(); } catch { /* ignore */ }
-      const code = detail?.error || (error.context?.status === 404 ? 'not_configured' : 'network');
+      const st = error.context?.status;
+      const code = detail?.error || (st === 404 ? 'not_configured' : st === 401 ? 'jwt_on' : st ? 'http_' + st : 'network');
       throw Object.assign(new Error(detail?.detail || code), { code, detail });
     }
     return data;

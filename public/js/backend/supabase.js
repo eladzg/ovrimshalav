@@ -13,6 +13,15 @@ export class SupabaseBackend {
     this.key = supabaseAnonKey;
     this.sb.auth.onAuthStateChange((_e, sess) => { this._token = sess?.access_token || null; });
   }
+  // קריאה לפונקציית שרת עם האסימון של המשתמש המחובר במפורש (אחרי רענון אם פג), ולא עם המפתח הציבורי
+  async _invoke(name, opts) {
+    let { data } = await this.sb.auth.getSession();
+    let token = data.session?.access_token;
+    if (data.session && data.session.expires_at && data.session.expires_at * 1000 < Date.now() + 60000) {
+      const r = await this.sb.auth.refreshSession(); token = r.data.session?.access_token || token;
+    }
+    return this.sb.functions.invoke(name, token ? { ...opts, headers: { ...(opts.headers || {}), Authorization: `Bearer ${token}` } } : opts);
+  }
   async _rpc(fn, args = {}) {
     const { data, error } = await this.sb.rpc(fn, args);
     if (error) throw normalize(error);
@@ -262,7 +271,7 @@ export class SupabaseBackend {
     return this._sel(this.sb.from('cohort_lecturers').delete().eq('cohort_id', cohortId).eq('lecturer_id', lecturerId));
   }
   async ask({ question, num = null, history = [] }) {
-    const { data, error } = await this.sb.functions.invoke('ask', { body: { question, num, history, device: deviceId() } });
+    const { data, error } = await this._invoke('ask', { body: { question, num, history, device: deviceId() } });
     if (error) {
       let detail = null;
       try { detail = await error.context?.json?.(); } catch { /* ignore */ }
@@ -273,7 +282,7 @@ export class SupabaseBackend {
   // שיעור מקוון (Daily) דרך פונקציית השרת live
   async live(action, payload = {}) {
     const cohort = this.role === 'resident' ? undefined : await this.recordingCohort();
-    const { data, error } = await this.sb.functions.invoke('live', { body: { action, cohort, ...payload } });
+    const { data, error } = await this._invoke('live', { body: { action, cohort, ...payload } });
     if (error) {
       let detail = null;
       try { detail = await error.context?.json?.(); } catch { /* ignore */ }
@@ -286,7 +295,7 @@ export class SupabaseBackend {
   async liveRecordings(num) { return (await this.live('recordings', { num })).recordings || []; }
   liveDeleteRecording(num, id) { return this.live('delete_recording', { num, id }); }
   async manage(action, payload = {}) {
-    const { data, error } = await this.sb.functions.invoke('manage-users', { body: { action, ...payload } });
+    const { data, error } = await this._invoke('manage-users', { body: { action, ...payload } });
     if (error) {
       let detail = null;
       try { detail = await error.context?.json?.(); } catch { /* ignore */ }

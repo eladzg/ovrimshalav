@@ -87,8 +87,8 @@ export async function adminReminders(ctx, cid) {
                 <span style="flex:1;min-width:200px"><strong>${esc(m.name)}</strong><span class="xs muted"> · ${String(m.hour).padStart(2, '0')}:00</span><div class="small">${esc(m.subject)}</div><div class="xs muted">${m.kinds.map(k => KIND[k] || k).join(' · ')}</div></span>
                 <button class="btn ghost sm" data-show="${i}">הצגה</button><button class="btn ghost sm" data-test="${esc(m.user_id)}">שליחה אליי לניסיון</button></li>`).join('')}</ul>`
               : `<p class="small muted" style="margin:0">אין מיילים למתמחים בתאריך הזה${r.why ? `: ${esc(r.why)}` : ''}.</p>`}
-            ${r.digest ? `<div class="row between" style="border-top:1px solid var(--line);padding-top:10px"><span class="small"><strong>סיכום למרצים:</strong> ${esc(r.digest.subject)}</span>
-              <span class="row" style="gap:6px"><button class="btn ghost sm" data-show-digest>הצגה</button><button class="btn ghost sm" data-test="digest">שליחה אליי לניסיון</button></span></div>` : ''}
+            ${r.digest ? `<div class="row between" style="border-top:1px solid var(--line);padding-top:10px;flex-wrap:wrap;gap:8px"><span class="small"><strong>סיכום למרצים:</strong> ${esc(r.digest.subject)}<div class="xs muted">${r.digest.due ? 'יוצא למרצים בתאריך הזה.' : 'יוצא יומיים לפני כל מפגש. כאן רואים איך הוא ייראה לפי הנתונים של היום.'}</div></span>
+              <span class="row" style="gap:6px"><button class="btn ghost sm" data-show-digest>הצגה</button><button class="btn ghost sm" data-test="digest">שליחת הסיכום אליי לניסיון</button></span></div>` : ''}
             ${r.off?.length ? `<p class="xs muted" style="margin:0">ביקשו לא לקבל תזכורות: ${r.off.map(esc).join(', ')}.</p>` : ''}`;
           out.querySelectorAll('[data-show]').forEach(x => x.onclick = () => { const m = r.mails[+x.dataset.show]; showMail(m.subject, m.html); });
           out.querySelector('[data-show-digest]')?.addEventListener('click', () => showMail(r.digest.subject, r.digest.html));

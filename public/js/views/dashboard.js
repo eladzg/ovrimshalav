@@ -81,6 +81,14 @@ export default async function dashboard(ctx) {
 
   const main = `
     <h1 style="font-size:clamp(1.5rem,1.2rem + 1vw,2rem)">${greet()}${profile.full_name ? ', ' + esc(profile.full_name) : ''}</h1>
+
+    <section class="banner" style="--accent:${esc(next.accent)};min-height:140px" aria-labelledby="next-h">
+      ${constellation(next.num)}
+      <div class="meta">המפגש הבא · ${sessionWhen(next)}${next.location ? ` · ${esc(placeText(next.location))}` : ''}</div>
+      <h2 id="next-h" style="font-size:clamp(1.3rem,1rem + 1.2vw,1.9rem)">${bidi(next.title)}</h2>
+      <div class="row" style="gap:10px">${joinButton(next, ctx)}${next.accessible ? `<a class="btn" href="#/session/${next.num}">לחומר של המפגש</a>` : '<span class="meta">החומר ייפתח לקראת המפגש</span>'}
+        ${hasSchedule(ctx) ? `<button class="btn on-dark" data-cal>${icon('sessions', 16)} כל המפגשים ביומן</button>` : ''}</div>
+    </section>
     ${resume}
     ${howto}
     <section class="card stack" aria-labelledby="today-h">
@@ -94,13 +102,6 @@ export default async function dashboard(ctx) {
         : `<p>הכול מעודכן. אם יש לך כמה דקות, אפשר לתרגל חופשי.</p><a class="btn secondary" href="#/practice" style="align-self:flex-start">לתרגול</a>`}
     </section>
 
-    <section class="banner" style="--accent:${esc(next.accent)};min-height:140px" aria-labelledby="next-h">
-      ${constellation(next.num)}
-      <div class="meta">המפגש הבא · ${sessionWhen(next)}${next.location ? ` · ${esc(placeText(next.location))}` : ''}</div>
-      <h2 id="next-h" style="font-size:clamp(1.3rem,1rem + 1.2vw,1.9rem)">${bidi(next.title)}</h2>
-      <div class="row" style="gap:10px">${joinButton(next, ctx)}${next.accessible ? `<a class="btn" href="#/session/${next.num}">לחומר של המפגש</a>` : '<span class="meta">החומר ייפתח לקראת המפגש</span>'}
-        ${hasSchedule(ctx) ? `<button class="btn on-dark" data-cal>${icon('sessions', 16)} כל המפגשים ביומן</button>` : ''}</div>
-    </section>
 
     <section class="card stack" aria-labelledby="prog-h">
       <h2 id="prog-h">ההתקדמות שלך</h2>

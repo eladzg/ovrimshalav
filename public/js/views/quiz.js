@@ -241,7 +241,9 @@ export default async function quizView(ctx, r) {
         ctx.go('result/' + id);
       }
 
+      // ‎#app נשאר בין עמודים: מאזין של מבחן שנעזב באמצע לא מגיב יותר (אחרת לחיצה במבחן אחר הגישה את הישן)
       root.addEventListener('click', async e => {
+        if (!document.body.contains(qBox) || !location.hash.includes(id)) return;
         const t = e.target.closest('button'); if (!t) return;
         if (t.dataset.opt != null) return choose(Number(t.dataset.opt));
         if (t.dataset.conf != null) return setConf(Number(t.dataset.conf));
@@ -266,7 +268,7 @@ export default async function quizView(ctx, r) {
 
       const KEYMAP = { '1': 0, '2': 1, '3': 2, '4': 3, 'א': 0, 'ב': 1, 'ג': 2, 'ד': 3 };
       const onKey = e => {
-        if (!document.body.contains(qBox)) return document.removeEventListener('keydown', onKey);
+        if (!document.body.contains(qBox) || !location.hash.includes(id)) return document.removeEventListener('keydown', onKey);
         if (e.target.closest('input, textarea, select') || e.altKey || e.ctrlKey || e.metaKey) return;
         if (e.key in KEYMAP) { e.preventDefault(); choose(KEYMAP[e.key]); }
         else if (e.key === 'ArrowLeft') go(idx + 1);       // RTL: שמאלה = הבאה

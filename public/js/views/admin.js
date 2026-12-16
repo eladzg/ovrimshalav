@@ -2,7 +2,7 @@
 import { esc, bidi, rich, icon, toast, modal, confirmBox, copyText, fmtDate, fmtDateTime, relDays, pct, heatmap, download } from '../ui.js';
 import { topicName, fmtShort } from './common.js';
 
-const TABS = [['people', 'מתמחים'], ['cohort', 'לוח המפגשים'], ['track', 'מי צריך עזרה'], ['usage', 'ניתוח שימוש'], ['content', 'פתיחת חומר'], ['org', 'מחזורים ומרצים']];
+const TABS = [['people', 'מתמחים'], ['cohort', 'לוח המפגשים'], ['track', 'מי צריך עזרה'], ['usage', 'ניתוח שימוש'], ['reminders', 'תזכורות'], ['content', 'פתיחת חומר'], ['org', 'מחזורים ומרצים']];
 
 // הסבר לכישלון הרשאה בפונקציית ניהול המשתמשים
 const WHY = {
@@ -24,7 +24,7 @@ export default async function adminView(ctx, r) {
   const isAdmin = ctx.role === 'admin';
   const tabs = TABS.filter(([k]) => k !== 'org' || isAdmin);
 
-  const H1 = { people: 'ניהול המתמחים', cohort: 'לוח המפגשים', track: 'מי צריך עזרה', usage: 'ניתוח שימוש', content: 'פתיחת חומר', org: 'מחזורים ומרצים' };
+  const H1 = { people: 'ניהול המתמחים', cohort: 'לוח המפגשים', track: 'מי צריך עזרה', usage: 'ניתוח שימוש', reminders: 'תזכורות במייל', content: 'פתיחת חומר', org: 'מחזורים ומרצים' };
   const head = `<div class="section-head"><h1>${H1[tab] || 'ניהול המתמחים'}</h1>
       ${cohorts.length > 1 ? `<label class="row small">מחזור <select class="input" style="width:auto" data-cohort>${cohorts.map(c => `<option value="${c.id}" ${c.id === cid ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>` : cohorts[0] ? `<span class="chip">${esc(cohorts[0].name)}</span>` : ''}</div>
     ${api.demo ? '<div class="alert">מצב הדגמה: הנתונים כאן לדוגמה, והקישורים שנוצרים אינם אמיתיים.</div>' : ''}
@@ -35,7 +35,8 @@ export default async function adminView(ctx, r) {
   }
   const usage = async (c, id) => (await import('./usage.js')).adminUsage(c, id, r);
   const cohort = async (c, id, all) => (await import('./cohort.js')).adminCohort(c, id, all);
-  const body = await ({ people, cohort, track, usage, content, org }[tab] || people)(ctx, cid, cohorts);
+  const reminders = async (c, id) => (await import('./reminders.js')).adminReminders(c, id);
+  const body = await ({ people, cohort, track, usage, reminders, content, org }[tab] || people)(ctx, cid, cohorts);
   return {
     active: tab === 'people' ? 'admin' : 'admin/' + tab, title: H1[tab] || 'ניהול', main: head + body.html,
     mount(root) {

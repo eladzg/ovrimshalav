@@ -5,6 +5,7 @@ export default async function settingsView(ctx) {
   const staff = ctx.isStaff();
   const factors = await ctx.api.mfaStatus?.().catch(() => []) ?? [];
   const delReq = await ctx.api.myDeletionRequest?.().catch(() => null);
+  const np = ctx.profile.is_demo ? null : await ctx.api.getNotifyPrefs?.().catch(() => null);
   const theme = getPref('theme') === 'dark' ? 'dark' : 'light', text = getPref('text') ?? 'm';
   const opt = (name, v, l, cur) => `<label class="chip ${cur === v ? '' : 'gray'}" style="cursor:pointer;padding:8px 14px;font-size:.9rem"><input type="radio" name="${name}" value="${v}" ${cur === v ? 'checked' : ''}> ${l}</label>`;
   return {
@@ -24,6 +25,12 @@ export default async function settingsView(ctx) {
           ${factors.length ? '<span class="chip ok" style="align-self:flex-start">פעיל</span>' : `<p class="small">מומלץ למרצים ולמנהל: בכל כניסה יתבקש גם קוד מאפליקציית אימות (Google Authenticator, Microsoft Authenticator וכדומה).</p>
           <button class="btn secondary" data-mfa style="align-self:flex-start">${icon('lock', 18)} הפעלת אימות דו-שלבי</button><div data-mfa-box></div>`}</div>` : ''}
       </section>`}
+      ${np ? `<section class="card stack" aria-labelledby="mail-h"><h2 id="mail-h">תזכורות במייל</h2>
+        <p class="small" style="margin:0">${staff ? 'יומיים לפני כל מפגש: סיכום קצר של מצב המחזור.' : 'עד שלוש תזכורות בשבוע: כשפרק ההכנה נפתח, כשכדאי להשלים קריאה או שאלות לפני המפגש, וחבילת חזרה קצרה על מה שכדאי לחזק. לא בשבת ובחגים.'}</p>
+        <label class="row small" style="gap:10px"><input type="checkbox" data-mail-on ${np.email_on ? 'checked' : ''}> לקבל תזכורות במייל</label>
+        <label class="row small" style="gap:10px">באיזו שעה <select class="input" style="width:auto" data-mail-hour ${np.email_on ? '' : 'disabled'}>${Array.from({ length: 16 }, (_, k) => k + 7).map(h => `<option value="${h}" ${h === np.hour ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('')}</select></label>
+        <p class="xs muted" style="margin:0">ביום שישי התזכורת מגיעה עד 12:00.</p>
+      </section>` : ''}
       <section class="card stack"><h2>פרטיות</h2>
         <p class="small">נשמרים רק שם, כתובת דואר, המחזור ונתוני הלמידה, ובנוסף תיעוד כללי של השימוש במערכת לשיפור החומרים. רואים אותם רק אתם, המרצים של המחזור ואחראי התוכנית. הנתונים מאוחסנים באירופה. אפשר לבקש מהמרצה למחוק את החשבון ואת כל הנתונים. הנתונים לא מועברים למעסיק ולא משמשים להערכה מקצועית.</p><a class="small" href="#/policies">מדיניות ותנאי שימוש כלליים</a></section>
       <section class="card stack" aria-labelledby="mydata-h"><h2 id="mydata-h">המידע שלי</h2>
@@ -40,6 +47,13 @@ export default async function settingsView(ctx) {
         if (!(await confirmBox('לבקש למחוק את החשבון ואת כל הנתונים (תשובות, התקדמות, תוצאות)? הבקשה תועבר לאחראי התוכנית ולמרצי המחזור. אחרי המחיקה אי אפשר לשחזר.', { ok: 'שליחת הבקשה', danger: true }))) return;
         try { await ctx.api.requestDeletion(); toast('הבקשה נשלחה'); ctx.refresh(); } catch (e) { toast('השליחה נכשלה: ' + (e.code || e.message)); }
       });
+      const on = root.querySelector('[data-mail-on]'), hr = root.querySelector('[data-mail-hour]');
+      const saveMail = async () => {
+        hr.disabled = !on.checked;
+        try { await ctx.api.setNotifyPrefs(on.checked, Number(hr.value)); toast(on.checked ? 'נשמר' : 'התזכורות הופסקו'); }
+        catch (e) { toast('לא נשמר: ' + (e.code || e.message)); }
+      };
+      on?.addEventListener('change', saveMail); hr?.addEventListener('change', saveMail);
       root.querySelector('[data-cancel-del]')?.addEventListener('click', async () => { await ctx.api.cancelDeletion(); toast('הבקשה בוטלה'); ctx.refresh(); });
       root.querySelector('[data-a11y]').onclick = async () => (await import('../a11y.js')).openA11y();
       document.addEventListener('a11y-change', () => ctx.refresh(), { once: true });

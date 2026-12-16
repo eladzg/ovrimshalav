@@ -2,7 +2,17 @@
 import { bidi, esc, icon, toast } from '../ui.js';
 import { topicName, dailyPlan, dailyDoneToday } from './common.js';
 
-export default async function practiceView(ctx) {
+export default async function practiceView(ctx, r) {
+  // קישור ממייל: תרגול של שאלות מסוימות (?ids=) או של נושא אחד (?topic=)
+  const ids = (r?.query?.get('ids') || '').split(',').filter(x => /^[\w-]{1,40}$/.test(x)).slice(0, 20);
+  const topic = Number(r?.query?.get('topic')) || null;
+  if (ids.length || topic) {
+    try {
+      const a = ids.length ? await ctx.api.startAttempt('bank', null, { ids }) : await ctx.api.startAttempt('mixed', null, { count: 10, topics: [topic] });
+      if (a?.question_ids?.length) { ctx.go('quiz/' + a.id); return null; }
+      toast('השאלות האלה עוד לא פתוחות לתרגול');
+    } catch (e) { toast('לא הצלחנו להתחיל: ' + (e.code || e.message)); }
+  }
   const summary = await ctx.api.summary();
   const sessions = ctx.sessions = await ctx.api.getSessions();
   const open = sessions.filter(s => s.accessible && s.map_topics.length);

@@ -351,6 +351,13 @@ export class DemoBackend {
   async getCohort() { return { id: 'demo', name: 'מחזור הדגמה 2027', cal_token: null, ...(this.s.cohortMeet || {}) }; }
   // הקלטות בהדגמה: נשמרות בדפדפן בלבד; קובץ שמועלה מוצג רק עד רענון הדף
   async getCohortEvents(cid, opts = {}) { return this.getEvents(opts); }
+  async getNotifyPrefs() { return this.s.notify || { email_on: true, hour: 19 }; }
+  async setNotifyPrefs(on, hour) { this.s.notify = { email_on: on, hour }; this._save(); return this.s.notify; }
+  async getCohortNotify() { return this.s.cohortNotify || { mode: 'off', start_num: 2, lecturer_digest: true }; }
+  async setCohortNotify(cid, mode, start, digest) { this.s.cohortNotify = { mode, start_num: start, lecturer_digest: digest }; this._save(); return this.s.cohortNotify; }
+  async getEmailLog() { return []; }
+  async getEmailHtml() { return ''; }
+  async reminders() { throw Object.assign(new Error('demo'), { code: 'demo' }); }
   async recordingCohort() { return 'demo'; }
   async getRecordings(num) { return (this.s.recordings || []).filter(r => r.num === num); }
   async addRecordingLink(num, title, url) {

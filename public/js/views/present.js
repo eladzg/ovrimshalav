@@ -179,7 +179,8 @@ function notesWindow(ctx, s, seq, segs, chan, saved) {
         root.querySelector('[data-seg]').textContent = `${segs[x.seg]?.title || ''} · ${segs[x.seg]?.min || ''} דקות`;
         root.querySelector('[data-list]').innerHTML = seq.map((y, k) => `<li style="${k === st.i ? 'font-weight:700;color:var(--blue)' : ''}"><a href="#" data-go="${k}">${esc(y.title || '')}</a></li>`).join('');
       };
-      root.addEventListener('click', e => { const a = e.target.closest('[data-go]'); if (a) { e.preventDefault(); chan.postMessage({ go: Number(a.dataset.go) }); } });
+      const listEl = root.querySelector('[data-list]');
+      root.addEventListener('click', e => { if (!document.body.contains(listEl)) return; const a = e.target.closest('[data-go]'); if (a) { e.preventDefault(); chan.postMessage({ go: Number(a.dataset.go) }); } });
       chan.onmessage = m => { if (m.data?.i != null) { st = m.data; draw(); } };
       chan.postMessage({ ask: true });
       setInterval(() => {

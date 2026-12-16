@@ -177,6 +177,11 @@ async function route() {
     if (!ok) return ctx.go('login');
   }
   setArea(...areaOf(r));
+  // יציאה ממסך מלא של האתר (מצגת, שיעור מקוון): מנקים אותו מיד, גם אם המסך הבא עוד נטען
+  const appEl = document.getElementById('app');
+  if (!['present', 'notes', 'live'].includes(r.name) && appEl.querySelector(':scope > .present, :scope > .live')) {
+    appEl.innerHTML = '<div class="route-wait" role="status">טוען…</div>';
+  }
   try {
     const mod = await loader();
     const view = await mod.default(ctx, r);

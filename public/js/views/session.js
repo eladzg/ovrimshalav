@@ -44,8 +44,12 @@ export default async function sessionView(ctx, r) {
   else if (tab === 'recording') ({ body, mount } = await (await import('./recordings.js')).recordingTab(ctx, s));
   else if (tab === 'lecturer' && staff) {
     ({ body, mount } = lecturerTab(await ctx.api.getSessionLecturer(num), s));
-    const { lecturerBrief } = await import('./usage.js');
-    body = (await lecturerBrief(ctx, s).catch(() => '')) + body;
+    // הסקירה לפני המפגש מחושבת מנתוני השימוש וזה לוקח זמן: הלשונית נפתחת מיד, והסקירה נכנסת כשהיא מוכנה
+    body = '<div data-brief></div>' + body;
+    mount = root => import('./usage.js').then(({ lecturerBrief }) => lecturerBrief(ctx, s)).then(h => {
+      const el = root.querySelector('[data-brief]'); if (!el) return;
+      if (h) el.outerHTML = h; else el.remove();
+    }).catch(() => root.querySelector('[data-brief]')?.remove());
   }
 
   // שאלה חופשית על החומר של המפגש הזה (כשיש פרק קריאה)

@@ -800,3 +800,4 @@ body:has(.live) .a11y-fab { top: 70px; bottom: auto; }
 .pw-ico { width: 16px; height: 16px; border: 1.5px solid var(--line); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .pw-rules li.ok { color: var(--ok, #2e7d4f); }
 .pw-rules li.ok .pw-ico { border-color: currentColor; }
+.route-wait { min-height: 100vh; display: flex; align-items: center; justify-content: center; color: var(--muted, #667); }

@@ -202,6 +202,11 @@ async function route() {
     document.title = (view.title ? view.title + ' | ' : '') + (cfg.programName || "שלב א'");
   } catch (e) {
     console.error(e);
+    // קובץ של האתר לא נטען (עדכון גרסה באמצע, או ניתוק רגעי): טוענים את הדף מחדש פעם אחת, בלי להציג שגיאה
+    if (/dynamically imported module|Importing a module script failed|error loading dynamically/i.test(e.message || '')) {
+      let last = 0; try { last = Number(sessionStorage.getItem('reloadedAt') || 0); } catch {}
+      if (Date.now() - last > 60000) { try { sessionStorage.setItem('reloadedAt', String(Date.now())); } catch {} location.reload(); return; }
+    }
     if (e.code === 'session_locked' || e.code === 'exam_locked') toast('התוכן הזה עוד לא נפתח');
     const msg = `<div class="alert bad">משהו השתבש בטעינה. כדאי לרענן את הדף. (${esc(e.message)})</div>`;
     const inner = document.getElementById('app').querySelector('.inner');

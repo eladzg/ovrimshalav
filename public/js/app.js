@@ -182,9 +182,12 @@ async function route() {
   if (!['present', 'notes', 'live'].includes(r.name) && appEl.querySelector(':scope > .present, :scope > .live')) {
     appEl.innerHTML = '<div class="route-wait" role="status">טוען…</div>';
   }
+  // טעינה ארוכה: פס התקדמות דק בראש המסך, כדי שיהיה ברור שמשהו קורה
+  const slow = setTimeout(() => document.body.classList.add('route-loading'), 250);
+  const done = () => { clearTimeout(slow); if (seq === routeSeq) document.body.classList.remove('route-loading'); };
   try {
-    const mod = await loader();
-    const view = await mod.default(ctx, r);
+    const mod = await loader().catch(e => { done(); throw e; });
+    const view = await Promise.resolve(mod.default(ctx, r)).finally(done);
     if (seq !== routeSeq || !view) return;
     if (view.bare) {
       document.getElementById('app').innerHTML = view.main;

@@ -94,6 +94,21 @@ export class SupabaseBackend {
     }
     return out;
   }
+  // נתוני השימוש של מחזור בקריאה אחת (פונקציה בשרת), עם מטמון קצר כדי שמעבר בין תצוגות יהיה מיידי.
+  // אם הפונקציה עוד לא קיימת בשרת (schema ישן): חוזרים לקריאה הישנה, בדפים.
+  async getCohortEvents(cid, { num = null, kinds = null, since = null, fresh = false } = {}) {
+    const key = JSON.stringify([cid, num, kinds, since]);
+    const c = (this._evCache ||= {})[key];
+    if (!fresh && c && Date.now() - c.at < 180000) return c.data;
+    let data;
+    try { data = await this._rpc('cohort_events', { p_cohort: cid, p_num: num, p_kinds: kinds, p_since: since }); }
+    catch (e) {
+      if (!/cohort_events|PGRST202|function/i.test(`${e.code} ${e.message}`)) throw e;
+      data = await this.getEvents({ num, kinds, since });
+    }
+    this._evCache[key] = { at: Date.now(), data };
+    return data;
+  }
   ackPrivacy() { return this._rpc('ack_privacy'); }
   async mfaStatus() {
     const { data } = await this.sb.auth.mfa.listFactors();
@@ -192,8 +207,10 @@ export class SupabaseBackend {
     return row;
   }
   async getSessionReading(num) {
+    const k = 'reading' + num;
+    if (this.cache[k] !== undefined) return this.cache[k];
     const row = await this._sel(this.sb.from('session_content').select('reading').eq('num', num).maybeSingle());
-    return row?.reading?.parts?.length ? row.reading : null;
+    return (this.cache[k] = row?.reading?.parts?.length ? row.reading : null);
   }
   async getReadingProgress(num) {
     const rows = await this._sel(this.sb.from('reading_progress').select('part').eq('num', num).eq('user_id', this.uid));

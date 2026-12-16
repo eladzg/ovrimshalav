@@ -350,6 +350,7 @@ export class DemoBackend {
   async cohorts() { return [{ id: 'demo', name: 'מחזור הדגמה 2027' }]; }
   async getCohort() { return { id: 'demo', name: 'מחזור הדגמה 2027', cal_token: null, ...(this.s.cohortMeet || {}) }; }
   // הקלטות בהדגמה: נשמרות בדפדפן בלבד; קובץ שמועלה מוצג רק עד רענון הדף
+  async getCohortEvents(cid, opts = {}) { return this.getEvents(opts); }
   async recordingCohort() { return 'demo'; }
   async getRecordings(num) { return (this.s.recordings || []).filter(r => r.num === num); }
   async addRecordingLink(num, title, url) {

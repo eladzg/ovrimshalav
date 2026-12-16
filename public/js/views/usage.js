@@ -167,7 +167,7 @@ export async function lecturerBrief(ctx, s) {
   if (!cid) return '';
   const people = (await api.cohortOverview(cid).catch(() => [])).filter(p => !p.disabled);
   const res = new Set(people.filter(p => p.activated_at).map(p => p.id));
-  const [events, reading] = await Promise.all([api.getEvents({ num: s.num }).catch(() => []), api.getSessionReading(s.num).catch(() => null)]);
+  const [events, reading] = await Promise.all([api.getCohortEvents(cid, { num: s.num }).catch(() => []), api.getSessionReading(s.num).catch(() => null)]);
   const evR = events.filter(e => res.has(e.user_id));
   if (!res.size) return '';
   const f = funnel(evR, s.num, reading, res);
@@ -204,18 +204,20 @@ const VIEWS = [['overview', 'תמונה כללית'], ['session', 'לפי מפג
 export async function adminUsage(ctx, cid, r) {
   const { api } = ctx;
   const v = r.query.get('v') || 'overview';
-  const people = (await api.cohortOverview(cid)).filter(p => !p.disabled);
+  // שלוש הקריאות במקביל: אנשים, אירועים (בקריאה אחת מהשרת, עם מטמון) ומפגשים
+  const [ovRows, allEv, allSessions] = await Promise.all([api.cohortOverview(cid), api.getCohortEvents(cid, { fresh: r.query?.get('fresh') === '1' }).catch(() => []), api.getSessions()]);
+  const people = ovRows.filter(p => !p.disabled);
   const res = new Set(people.filter(p => p.activated_at).map(p => p.id));
   const names = Object.fromEntries(people.map(p => [p.id, p.full_name]));
-  const events = (await api.getEvents().catch(() => [])).filter(e => res.has(e.user_id));
-  const sessions = (await api.getSessions()).filter(s => s.built);
+  const events = allEv.filter(e => res.has(e.user_id));
+  const sessions = allSessions.filter(s => s.built);
   const sub = `<nav class="row subnav" aria-label="סוג הניתוח">${VIEWS.map(([k, l]) => `<a class="chip ${k === v ? '' : 'gray'}" href="#/admin/usage?v=${k}" ${k === v ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
   const note = `<p class="xs muted">הזמנים הם זמן פעיל בלבד: האתר גלוי על המסך ויש פעילות (גלילה, הקלדה, לחיצה). אחרי יותר מדקה וחצי בלי פעילות השעון נעצר, ובשאלות אחרי שתיים וחצי. ${api.demo ? 'במצב הדגמה מוצגים נתונים מדומים של עשרה מתמחים.' : ''}</p>`;
   if (!res.size) return { html: sub + '<div class="card empty">עוד אין מתמחים פעילים במחזור.</div>' };
   if (!events.length) return { html: sub + '<div class="card empty">עוד לא נאספו נתוני שימוש. הם יופיעו אחרי שהמתמחים יתחילו לעבוד באתר.</div>' };
 
   const readings = {};
-  for (const s of sessions) readings[s.num] = await api.getSessionReading(s.num).catch(() => null);
+  await Promise.all(sessions.map(async s => { readings[s.num] = await api.getSessionReading(s.num).catch(() => null); }));
   const body = await ({ overview, session, questions, peopleView }[v === 'people' ? 'peopleView' : v] || overview)({ ctx, r, events, res, names, people, sessions, readings });
   return { html: sub + body.html + note, mount: body.mount };
 }

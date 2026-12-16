@@ -801,3 +801,10 @@ body:has(.live) .a11y-fab { top: 70px; bottom: auto; }
 .pw-rules li.ok { color: var(--ok, #2e7d4f); }
 .pw-rules li.ok .pw-ico { border-color: currentColor; }
 .route-wait { min-height: 100vh; display: flex; align-items: center; justify-content: center; color: var(--muted, #667); }
+/* טעינה של מסך: פס דק בראש העמוד */
+body.route-loading::before { content: ''; position: fixed; top: 0; inset-inline: 0; height: 3px; z-index: 9999;
+  background: linear-gradient(90deg, transparent, var(--blue), transparent); background-size: 40% 100%; background-repeat: no-repeat;
+  animation: route-load 1.1s ease-in-out infinite; }
+@keyframes route-load { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+@media (prefers-reduced-motion: reduce) { body.route-loading::before { animation: none; background: var(--blue); opacity: .5; } }
+body.route-loading { cursor: progress; }

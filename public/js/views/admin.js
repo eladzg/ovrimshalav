@@ -4,6 +4,15 @@ import { topicName, fmtShort } from './common.js';
 
 const TABS = [['people', 'מתמחים'], ['cohort', 'לוח המפגשים'], ['track', 'מי צריך עזרה'], ['usage', 'ניתוח שימוש'], ['content', 'פתיחת חומר'], ['org', 'מחזורים ומרצים']];
 
+// הסבר לכישלון הרשאה בפונקציית ניהול המשתמשים
+const WHY = {
+  no_token: 'השרת לא קיבל את פרטי ההתחברות. כדאי לצאת ולהיכנס מחדש',
+  bad_token: 'השרת לא זיהה את ההתחברות. כדאי לצאת ולהיכנס מחדש; אם זה חוזר, מפתחות הפונקציה בשרת לא תקינים',
+  no_profile: 'לחשבון אין פרופיל במסד הנתונים',
+  profile_read_failed: 'הפונקציה בשרת לא מצליחה לקרוא את מסד הנתונים (מפתח השרת)',
+  disabled: 'החשבון מושבת',
+  role_resident: 'החשבון מוגדר כמתמחה ולא כמרצה או מנהל',
+};
 export default async function adminView(ctx, r) {
   if (!ctx.isStaff()) { ctx.go(''); return null; }
   const { api } = ctx;
@@ -132,7 +141,7 @@ function addModal(ctx, cid) {
         try {
           const res = await ctx.api.manage('invite', { ...fd, cohort_id: cid });
           close(); linkModal('המתמחה נוסף', fd.full_name, res); setTimeout(() => ctx.refresh(), 50);
-        } catch (err) { toast(err.code === 'user_exists' ? 'כבר יש חשבון עם הכתובת הזו. אפשר להפיק עבורו קישור מהטבלה.' : 'ההוספה נכשלה: ' + (err.code || err.message), 4500); }
+        } catch (err) { toast(err.code === 'user_exists' ? 'כבר יש חשבון עם הכתובת הזו. אפשר להפיק עבורו קישור מהטבלה.' : 'ההוספה נכשלה: ' + (err.code || err.message) + (err.detail?.why ? ` (${WHY[err.detail.why] || err.detail.why})` : ''), 7000); }
       });
       m.querySelector('[data-csv]').addEventListener('change', async e => {
         const file = e.target.files[0]; if (!file) return;

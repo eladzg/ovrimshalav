@@ -1,5 +1,5 @@
 // שמירת מעטפת האתר וחומרי קריאה שכבר נפתחו, לשימוש בלי חיבור
-const SHELL = 'stagea-shell-v19';
+const SHELL = 'stagea-shell-v20';
 const DATA = 'stagea-data-v1';
 const SHELL_FILES = ['./', 'index.html', 'css/app.css', 'config.js', 'manifest.webmanifest', 'icons/icon.svg',
   'js/app.js', 'js/ui.js', 'js/offline.js', 'js/backend/supabase.js', 'js/backend/demo.js', 'js/backend/demo-usage.js', 'js/analytics.js', 'js/insights.js', 'js/schedule.js', 'js/holidays.js', 'js/neural.js', 'js/glowbar.js', 'js/material.js', 'js/a11y.js', 'js/last.js', 'js/tts.js',

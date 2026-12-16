@@ -222,22 +222,37 @@ async function overview({ events, res, names, sessions, readings }) {
   time.forEach(e => { const w = weekStart(e.at).getTime(); const x = weeks.find(y => y.w.getTime() === w); if (x) { x.users.add(e.user_id); x.sec += e.data.sec; } });
   const maxH = Math.max(1, ...weeks.map(w => w.sec / 3600));
   const funnels = sessions.filter(s => readings[s.num]).map(s => ({ s, f: funnel(events, s.num, readings[s.num], res) }));
-  // מי צריך תשומת לב
-  const todayStr = new Date().toLocaleDateString('en-CA');
-  const pastF = funnels.filter(x => x.s.date && x.s.date < todayStr);
-  const nextF = funnels.filter(x => x.s.date && x.s.date >= todayStr).sort((a, b) => a.s.date.localeCompare(b.s.date))[0];
-  const nextDays = nextF ? Math.round((new Date(nextF.s.date + 'T00:00') - new Date(todayStr + 'T00:00')) / 86400000) : null;
+  // מי צריך תשומת לב. קצב הקריאה הצפוי: את פרק ההכנה קוראים בהדרגה בימים שבין המפגש הקודם למפגש הבא,
+  // כלומר מהיום שאחרי המפגש הקודם ועד היום שלפני המפגש (לא כולל יום המפגש). הציפייה היום = ימים מלאים שעברו מתוך ימי החלון.
+  const DAY = 86400000, dayOf = d => new Date(d + 'T00:00').getTime();
+  const todayStr = new Date().toLocaleDateString('en-CA'), today = dayOf(todayStr);
+  const dated = funnels.filter(x => x.s.date).sort((a, b) => a.s.date.localeCompare(b.s.date));
+  const nextF = dated.find(x => x.s.date >= todayStr);
+  const pastF = dated.filter(x => x.s.date < todayStr);
+  let pace = null;
+  if (nextF) {
+    const allDates = sessions.filter(x => x.date).map(x => x.date).sort();
+    const prevDate = allDates.filter(d => d < nextF.s.date).pop();
+    const start = prevDate ? dayOf(prevDate) + DAY : dayOf(nextF.s.date) - 6 * DAY;   // אין מפגש קודם: שבוע הכנה
+    const end = dayOf(nextF.s.date);                                                 // יום המפגש עצמו לא נספר
+    const windowDays = Math.max(1, Math.round((end - start) / DAY));
+    const passed = Math.min(windowDays, Math.max(0, Math.round((today - start) / DAY)));
+    pace = { f: nextF, exp: passed / windowDays, days: Math.round((end - today) / DAY) };
+  }
+  const BEHIND = 0.25;   // מסמנים רק פיגור משמעותי: יותר מ-25 נקודות אחוז מתחת לקצב
   const last = {}; events.forEach(e => { if (!last[e.user_id] || e.at > last[e.user_id]) last[e.user_id] = e.at; });
   const flags = [];
   for (const u of res) {
     const sum = userSummary(events, u); const why = [];
     const days = last[u] ? Math.floor((Date.now() - new Date(last[u])) / 86400000) : null;
     if (days == null) why.push('לא נמדדה פעילות'); else if (days >= 10) why.push(`ללא פעילות ${days} ימים`);
-    // קריאה: המפגש הקרוב (רק כשהוא בעוד 3 ימים או פחות), ומפגשים שכבר התקיימו ופרק ההכנה שלהם כמעט לא נקרא
-    const low = x => x.f.cov[u]?.total && x.f.cov[u].done / x.f.cov[u].total < 0.4;
-    if (nextF && nextDays <= 3 && low(nextF)) why.push(`לקראת מפגש ${nextF.s.num} (${nextDays === 0 ? 'היום' : nextDays === 1 ? 'מחר' : `בעוד ${nextDays} ימים`}): נקראו ${nextF.f.cov[u].done} מתוך ${nextF.f.cov[u].total} חלקים`);
-    const missed = pastF.filter(low).map(x => x.s.num);
-    if (missed.length) why.push(`${missed.length === 1 ? 'פרק ההכנה של מפגש' : 'פרקי ההכנה של מפגשים'} ${missed.join(', ')} ${missed.length === 1 ? 'כמעט לא נקרא' : 'כמעט לא נקראו'}`);
+    const share = x => (x.f.cov[u]?.total ? x.f.cov[u].done / x.f.cov[u].total : null);
+    if (pace && pace.exp > 0 && share(pace.f) != null && share(pace.f) < pace.exp - BEHIND) {
+      const c = pace.f.f.cov[u];
+      why.push(`לקראת מפגש ${pace.f.s.num}: נקראו ${c.done} מתוך ${c.total} חלקים, ולפי הקצב היו צריכים כ-${Math.round(pace.exp * c.total)}`);
+    }
+    const missed = pastF.filter(x => share(x) != null && share(x) < 1 - BEHIND).map(x => x.s.num);
+    if (missed.length) why.push(`${missed.length === 1 ? 'פרק ההכנה של מפגש' : 'פרקי ההכנה של מפגשים'} ${missed.join(', ')} ${missed.length === 1 ? 'נקרא' : 'נקראו'} פחות מ-75%, והמפגש כבר התקיים`);
     if (sum.q >= 10 && sum.fastPct > 0.2) why.push(`${P(sum.fastPct)} תשובות מהירות מאוד (ייתכן ניחוש)`);
     if (why.length) flags.push({ u, why });
   }
@@ -253,6 +268,7 @@ async function overview({ events, res, names, sessions, readings }) {
       ${funnels.map(({ s, f }) => `<tr><td><a href="#/admin/usage?v=session&n=${s.num}">${s.num}. ${bidi(s.title)}</a></td>${[f.started, f.read80, f.questions, f.podcast, f.slides].map(n => `<td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="progress" style="width:70px"><span style="width:${Math.round(100 * n / f.residents)}%"></span></div><span class="small num">${n}/${f.residents}</span></div></td>`).join('')}</tr>`).join('')}
       </tbody></table></div></section>
     <section class="card stack"><h2>מי צריך תשומת לב</h2>
+      ${pace ? `<p class="xs muted" style="margin:0">לקראת מפגש ${pace.f.s.num} (${pace.days === 0 ? 'היום' : pace.days === 1 ? 'מחר' : `בעוד ${pace.days} ימים`}): לפי קצב אחיד, עד היום היה צריך לקרוא כ-${Math.round(pace.exp * 100)}% מפרק ההכנה. מסומן מי שמפגר ביותר מ-${Math.round(BEHIND * 100)} נקודות אחוז.</p>` : ''}
       ${flags.length ? `<ul class="flag-list">${flags.map(x => `<li><a href="#/admin/usage?v=people&u=${encodeURIComponent(x.u)}"><strong>${esc(names[x.u] || '')}</strong></a><span class="small muted">${x.why.map(esc).join(' · ')}</span></li>`).join('')}</ul>` : '<p class="small muted">אין כרגע מתמחים עם דפוס חריג.</p>'}
     </section>`,
   };

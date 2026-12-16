@@ -1,4 +1,4 @@
-import { esc, constellation, toast } from '../ui.js';
+import { esc, constellation, toast, icon } from '../ui.js';
 
 const ERR = {
   'Invalid login credentials': 'הדואר או הסיסמה שגויים.',
@@ -6,7 +6,22 @@ const ERR = {
   'Email not confirmed': 'החשבון עוד לא הופעל. יש לפתוח את קישור ההזמנה שהתקבל מהמרצה.',
   'User is banned': 'הגישה לחשבון הושבתה. אפשר לפנות למרצה.',
 };
-const msg = e => ERR[e.message] || ERR[e.code] || e.message;
+const msg = e => {
+  const m = String(e.message || '');
+  if (/at least one character of each/i.test(m) || e.code === 'weak_password') return 'הסיסמה צריכה לכלול אות קטנה ואות גדולה באנגלית וגם ספרה.';
+  if (/should be different/i.test(m) || e.code === 'same_password') return 'הסיסמה החדשה צריכה להיות שונה מהקודמת.';
+  if (/at least \d+ characters/i.test(m)) return 'הסיסמה קצרה מדי (לפחות 10 תווים).';
+  return ERR[e.message] || ERR[e.code] || e.message;
+};
+// דרישות הסיסמה (כמו בהגדרות השרת): 10 תווים, אות קטנה ואות גדולה באנגלית, ספרה
+const RULES = [
+  ['len', 'לפחות 10 תווים', p => p.length >= 10],
+  ['lower', 'אות קטנה באנגלית (a-z)', p => /[a-z]/.test(p)],
+  ['upper', 'אות גדולה באנגלית (A-Z)', p => /[A-Z]/.test(p)],
+  ['digit', 'ספרה (0-9)', p => /[0-9]/.test(p)],
+];
+const rulesHtml = () => `<ul class="pw-rules" data-rules aria-live="polite">${RULES.map(([k, t]) => `<li data-rule="${k}"><span class="pw-ico" aria-hidden="true"></span>${t}</li>`).join('')}</ul>`;
+const paintRules = (root, p) => RULES.forEach(([k, , ok]) => { const li = root.querySelector(`[data-rule="${k}"]`); const on = ok(p); li.classList.toggle('ok', on); li.querySelector('.pw-ico').innerHTML = on ? icon('check', 14) : ''; });
 
 export default async function loginView(ctx, r) {
   const mode = r.name;
@@ -54,16 +69,18 @@ export default async function loginView(ctx, r) {
         <h2>קביעת סיסמה</h2><p class="small muted">${esc(s?.user?.email || '')}</p>
         <div class="field"><label for="p1">סיסמה חדשה</label><input id="p1" class="input" type="password" autocomplete="new-password" minlength="10" required></div>
         <div class="field"><label for="p2">שוב, לאימות</label><input id="p2" class="input" type="password" autocomplete="new-password" required></div>
-        <p class="xs muted">לפחות 10 תווים. מומלץ משפט קצר שקל לזכור.</p>
+        <div class="xs muted">הסיסמה צריכה לכלול:</div>${rulesHtml()}
         <div class="alert bad hidden" data-err></div>
         <button class="btn">שמירה וכניסה</button>
         <p class="xs muted">בשמירה אתם מאשרים את <a href="#/policies" target="_blank" rel="noopener">המדיניות ותנאי השימוש</a>.</p></form></div></div>`,
       mount(root) {
+        root.querySelector('#p1').addEventListener('input', e => paintRules(root, e.target.value));
         root.querySelector('[data-form]').addEventListener('submit', async e => {
           e.preventDefault();
           const p1 = root.querySelector('#p1').value, p2 = root.querySelector('#p2').value, err = root.querySelector('[data-err]');
           err.classList.add('hidden');
-          if (p1.length < 10) { err.textContent = 'הסיסמה קצרה מדי (לפחות 10 תווים).'; return err.classList.remove('hidden'); }
+          const miss = RULES.filter(([, , ok]) => !ok(p1)).map(([, t]) => t);
+          if (miss.length) { paintRules(root, p1); err.textContent = 'חסר בסיסמה: ' + miss.join(', ') + '.'; return err.classList.remove('hidden'); }
           if (p1 !== p2) { err.textContent = 'שתי הסיסמאות לא זהות.'; return err.classList.remove('hidden'); }
           try { await ctx.api.setPassword(p1); toast('הסיסמה נשמרה'); await ctx.reloadSession(); ctx.api.ackPrivacy?.().catch(() => {}); ctx.go(''); }
           catch (ex) { err.textContent = msg(ex); err.classList.remove('hidden'); }

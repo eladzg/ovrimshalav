@@ -1,7 +1,7 @@
 // מסך הבית: "מה עושים היום?" קודם, ההתקדמות אחר כך
 import { esc, icon, constellation, heatmap, pct, initials, bidi } from '../ui.js';
 import { nextSession, topicName, fmtShort, learnedSet, dailyPlan, dailyDoneToday } from './common.js';
-import { sessionWhen, hasSchedule, wireCalendar } from './calendar.js';
+import { sessionWhen, hasSchedule, wireCalendar, joinButton, placeText } from './calendar.js';
 import { taskGauges } from './tasks.js';
 import { getLast, fromEvents, pickLast } from '../last.js';
 
@@ -96,9 +96,9 @@ export default async function dashboard(ctx) {
 
     <section class="banner" style="--accent:${esc(next.accent)};min-height:140px" aria-labelledby="next-h">
       ${constellation(next.num)}
-      <div class="meta">המפגש הבא · ${sessionWhen(next)}${next.location ? ` · ${esc(next.location)}` : ''}</div>
+      <div class="meta">המפגש הבא · ${sessionWhen(next)}${next.location ? ` · ${esc(placeText(next.location))}` : ''}</div>
       <h2 id="next-h" style="font-size:clamp(1.3rem,1rem + 1.2vw,1.9rem)">${bidi(next.title)}</h2>
-      <div class="row" style="gap:10px">${next.accessible ? `<a class="btn" href="#/session/${next.num}">לחומר של המפגש</a>` : '<span class="meta">החומר ייפתח לקראת המפגש</span>'}
+      <div class="row" style="gap:10px">${joinButton(next)}${next.accessible ? `<a class="btn" href="#/session/${next.num}">לחומר של המפגש</a>` : '<span class="meta">החומר ייפתח לקראת המפגש</span>'}
         ${hasSchedule(ctx) ? `<button class="btn on-dark" data-cal>${icon('sessions', 16)} כל המפגשים ביומן</button>` : ''}</div>
     </section>
 

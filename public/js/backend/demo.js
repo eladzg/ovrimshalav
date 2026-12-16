@@ -349,6 +349,20 @@ export class DemoBackend {
   }
   async cohorts() { return [{ id: 'demo', name: 'מחזור הדגמה 2027' }]; }
   async getCohort() { return { id: 'demo', name: 'מחזור הדגמה 2027', cal_token: null, ...(this.s.cohortMeet || {}) }; }
+  // הקלטות בהדגמה: נשמרות בדפדפן בלבד; קובץ שמועלה מוצג רק עד רענון הדף
+  async recordingCohort() { return 'demo'; }
+  async getRecordings(num) { return (this.s.recordings || []).filter(r => r.num === num); }
+  async addRecordingLink(num, title, url) {
+    if (!/^https:\/\//i.test(url)) throw new Error('הקישור צריך להתחיל ב-https://');
+    (this.s.recordings ||= []).push({ id: 'r' + Date.now(), cohort_id: 'demo', num, title, url, created_at: new Date().toISOString() }); this._save();
+  }
+  async uploadRecording(num, title, file, onProgress = () => {}) {
+    onProgress(1); (this._blobs ||= {});
+    const id = 'r' + Date.now(); this._blobs[id] = URL.createObjectURL(file);
+    (this.s.recordings ||= []).push({ id, cohort_id: 'demo', num, title, path: `demo/${num}/${file.name}`, size_bytes: file.size, created_at: new Date().toISOString() }); this._save();
+  }
+  async recordingUrl(rec) { if (rec.url) return rec.url; const u = this._blobs?.[rec.id]; if (!u) throw new Error('בהדגמה הקובץ נשמר רק עד רענון הדף'); return u; }
+  async deleteRecording(rec) { this.s.recordings = (this.s.recordings || []).filter(r => r.id !== rec.id); this._save(); }
   async getCohortSchedule() { return this.s.schedule || {}; }
   async saveCohortSchedule(cid, st, rows) {
     this.s.cohortMeet = { meet_weekday: st.weekday, meet_start: st.start, meet_end: st.end, meet_location: st.location };

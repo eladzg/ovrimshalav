@@ -135,6 +135,48 @@ export class SupabaseBackend {
   cancelDeletion() { return this._rpc('cancel_deletion_request'); }
   setExamTime(userId, pct) { return this._rpc('set_exam_time', { p_user: userId, p_pct: pct }); }
   jitBrief(cid, num, limit = 3) { return this._rpc('jit_brief', { p_cohort: cid, p_num: num, p_limit: limit }); }
+  // ---------- הקלטות של מפגשים ----------
+  async recordingCohort() {
+    if (this.role === 'resident') return this.cohortId || null;
+    return localStorage.getItem('stagea-cohort') || (await this.cohorts())[0]?.id || null;
+  }
+  async getRecordings(num) {
+    const cid = await this.recordingCohort(); if (!cid) return [];
+    return this._sel(this.sb.from('session_recordings').select('*').eq('cohort_id', cid).eq('num', num).order('created_at'));
+  }
+  async addRecordingLink(num, title, url) {
+    const cid = await this.recordingCohort();
+    return this._sel(this.sb.from('session_recordings').insert({ cohort_id: cid, num, title, url }));
+  }
+  // העלאה ישירה לדלי הפרטי, עם התקדמות. קובץ גדול מהמותר בתוכנית נדחה בשרת (413).
+  async uploadRecording(num, title, file, onProgress = () => {}) {
+    const cid = await this.recordingCohort();
+    const ext = (file.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'mp4';
+    const path = `${cid}/${num}/${crypto.randomUUID()}.${ext}`;
+    const token = (await this.sb.auth.getSession()).data.session?.access_token;
+    await new Promise((resolve, reject) => {
+      const x = new XMLHttpRequest();
+      x.open('POST', `${this.url}/storage/v1/object/recordings/${path}`);
+      x.setRequestHeader('Authorization', `Bearer ${token}`); x.setRequestHeader('apikey', this.key);
+      x.setRequestHeader('Content-Type', file.type || 'video/mp4'); x.setRequestHeader('x-upsert', 'false');
+      x.upload.onprogress = e => e.lengthComputable && onProgress(e.loaded / e.total);
+      x.onload = () => (x.status < 300 ? resolve() : reject(new Error(x.status === 413 || /size/i.test(x.responseText) ? 'too_large' : 'upload_' + x.status)));
+      x.onerror = () => reject(new Error('network'));
+      x.send(file);
+    });
+    try { await this._sel(this.sb.from('session_recordings').insert({ cohort_id: cid, num, title, path, size_bytes: file.size })); }
+    catch (e) { await this.sb.storage.from('recordings').remove([path]).catch(() => {}); throw e; }
+  }
+  async recordingUrl(rec) {
+    if (rec.url) return rec.url;
+    const { data, error } = await this.sb.storage.from('recordings').createSignedUrl(rec.path, 4 * 3600);
+    if (error) throw normalize(error);
+    return data.signedUrl;
+  }
+  async deleteRecording(rec) {
+    if (rec.path) await this.sb.storage.from('recordings').remove([rec.path]);
+    return this._sel(this.sb.from('session_recordings').delete().eq('id', rec.id));
+  }
   saveCohortSchedule(cid, settings, rows) { return this._rpc('save_cohort_schedule', { p_cohort: cid, p_settings: settings, p_rows: rows }); }
   async getSessionContent(num) {
     const row = await this._sel(this.sb.from('session_content').select('learn, discussion').eq('num', num).maybeSingle());

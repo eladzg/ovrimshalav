@@ -1,6 +1,6 @@
 import { esc, bidi, icon } from '../ui.js';
 import { sessionStatus, fmtShort, nextSession } from './common.js';
-import { sessionWhen, hasSchedule, wireCalendar } from './calendar.js';
+import { sessionWhen, hasSchedule, wireCalendar, placeText } from './calendar.js';
 import { DAYS, weekdayOf } from '../schedule.js';
 
 // "בימי חמישי" כשכל המפגשים באותו יום בשבוע (חוץ מהזזות בודדות בגלל חג)
@@ -22,7 +22,7 @@ export default async function sessionsView(ctx) {
       <span class="num" style="font-family:var(--sans);font-weight:700;font-size:2rem;color:var(--blue);min-width:44px;text-align:center">${s.num}</span>
       <span style="flex:1;min-width:0" class="stack">
         <span style="font-weight:600;gap:4px">${bidi(s.title)}</span>
-        <span class="small muted">${sessionWhen(s)}${s.location ? ` · ${esc(s.location)}` : ""}</span>
+        <span class="small muted">${sessionWhen(s)}${s.location ? ` · ${esc(placeText(s.location))}` : ""}</span>
       </span>
       <span class="row" style="flex:none;gap:6px">
         ${isNext ? '<span class="chip">המפגש הבא</span>' : ''}

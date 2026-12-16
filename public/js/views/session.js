@@ -1,11 +1,11 @@
-import { sessionWhen } from './calendar.js';
+import { sessionWhen, joinButton } from './calendar.js';
 import { esc, bidi, rich, icon, constellation, toast, pct, LETTERS } from '../ui.js';
 import { renderBlocks, wireBlocks } from './blocks.js';
 import { markLearned, fmtShort } from './common.js';
 import { readingTab } from './reading.js';
 import { deckTab } from './deck.js';
 
-const TABS = [['prep', '1. הכנה בבית'], ['practice', '2. שאלות'], ['listen', '3. פודקאסט'], ['learn', '4. המפגש'], ['discussion', '5. מקרים לדיון'], ['lecturer', 'למרצה']];
+const TABS = [['prep', '1. הכנה בבית'], ['practice', '2. שאלות'], ['listen', '3. פודקאסט'], ['learn', '4. המפגש'], ['discussion', '5. מקרים לדיון'], ['recording', '6. הקלטה'], ['lecturer', 'למרצה']];
 
 export default async function sessionView(ctx, r) {
   const num = Number(r.params[0]);
@@ -21,6 +21,7 @@ export default async function sessionView(ctx, r) {
       <span class="accent-bar"></span>${constellation(num)}
       <div class="meta">מפגש ${num} · ${sessionWhen(s)}</div>
       <h1>${bidi(s.title)}</h1>
+      ${joinButton(s) ? `<div class="row">${joinButton(s)}</div>` : ''}
     </section>
     <nav class="tabs" aria-label="שלבי המפגש">${tabs.map(([k, l]) =>
       `<a href="#/session/${num}/${k}" ${k === tab ? 'aria-current="page"' : ''}>${l}</a>`).join('')}
@@ -40,6 +41,7 @@ export default async function sessionView(ctx, r) {
   else if (tab === 'practice') ({ body, mount } = await practiceTab(ctx, s));
   else if (tab === 'listen') ({ body, mount } = await (await import('./podcast.js')).podcastTab(ctx, s));
   else if (tab === 'discussion') ({ body, mount } = discussionTab(content.discussion));
+  else if (tab === 'recording') ({ body, mount } = await (await import('./recordings.js')).recordingTab(ctx, s));
   else if (tab === 'lecturer' && staff) {
     ({ body, mount } = lecturerTab(await ctx.api.getSessionLecturer(num), s));
     const { lecturerBrief } = await import('./usage.js');

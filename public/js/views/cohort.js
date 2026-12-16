@@ -31,7 +31,7 @@ export async function adminCohort(ctx, cid, cohorts) {
         <div class="field"><label for="cs">משעה</label><input id="cs" name="start" type="time" class="input ltr" value="${st.start}" required></div>
         <div class="field"><label for="ce">עד שעה</label><input id="ce" name="end" type="time" class="input ltr" value="${st.end}" required></div>
         <div class="field"><label for="cf">${hasSaved ? 'המפגש הבא' : 'המפגש הראשון'}</label><input id="cf" name="first" type="date" class="input ltr" value="${st.first}" required></div>
-        <div class="field wide"><label for="cl">מקום או קישור</label><input id="cl" name="location" class="input" value="${esc(st.location)}" placeholder="לדוגמה: חדר ישיבות, קומה 3, או קישור לזום"></div>
+        <div class="field wide"><label for="cl">מקום או קישור</label><input id="cl" name="location" class="input" value="${esc(st.location)}" placeholder="חדר ישיבות, או קישור לזום או ל-Teams (יוצג למתמחים ככפתור כניסה לשיעור)"></div>
         <div class="field btns"><button class="btn" type="submit">${hasSaved ? 'בנייה מחדש' : 'בניית הלוח'}</button></div>
       </form>
       ${hasSaved ? '<p class="xs muted" style="margin:0">שינוי שעה או מקום חל על כל המפגשים אחרי השמירה. "בנייה מחדש" מחשבת מחדש רק מפגשים שעוד לא התקיימו, החל מהתאריך שבשדה "המפגש הבא". שינוי של מפגש בודד עושים ישירות בטבלה.</p>' : ''}
@@ -150,9 +150,10 @@ export async function adminCohort(ctx, cid, cohorts) {
           const b = e.currentTarget;
           if (clash) { toast('יש שני מפגשים באותו תאריך. כדאי לתקן לפני השמירה.'); return; }
           b.disabled = true;
+          const loc = (f.elements.location.value || '').trim();   // המקום נקרא ברגע השמירה (שינוי שלו לא מצייר מחדש את הטבלה)
           try {
-            await api.saveCohortSchedule(cid, { weekday: s.weekday, start: s.start, end: s.end, location: s.location },
-              rows.map(r => ({ num: r.num, day: r.day, start: s.start, end: s.end, location: s.location, note: r.holiday ? r.holiday.name : '' })));
+            await api.saveCohortSchedule(cid, { weekday: s.weekday, start: s.start, end: s.end, location: loc },
+              rows.map(r => ({ num: r.num, day: r.day, start: s.start, end: s.end, location: loc, note: r.holiday ? r.holiday.name : '' })));
             ctx.sessions = await api.getSessions();
             toast('הלוח נשמר');
             ctx.refresh();
@@ -160,7 +161,7 @@ export async function adminCohort(ctx, cid, cohorts) {
         };
       };
       f.addEventListener('submit', e => { e.preventDefault(); build(); draw(); });
-      ['start', 'end', 'location'].forEach(k => f.elements[k].addEventListener('change', draw));
+      ['start', 'end'].forEach(k => f.elements[k].addEventListener('change', draw));
       if (!hasSaved) build();
       draw();
 

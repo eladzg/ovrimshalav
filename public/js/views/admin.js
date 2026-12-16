@@ -141,7 +141,7 @@ function addModal(ctx, cid) {
         try {
           const res = await ctx.api.manage('invite', { ...fd, cohort_id: cid });
           close(); linkModal('המתמחה נוסף', fd.full_name, res); setTimeout(() => ctx.refresh(), 50);
-        } catch (err) { toast(err.code === 'user_exists' ? 'כבר יש חשבון עם הכתובת הזו. אפשר להפיק עבורו קישור מהטבלה.' : 'ההוספה נכשלה: ' + (err.code || err.message) + (err.detail?.why ? ` (${WHY[err.detail.why] || err.detail.why})` : ''), 7000); }
+        } catch (err) { toast(err.code === 'user_exists' ? 'כבר יש חשבון עם הכתובת הזו. אפשר להפיק עבורו קישור מהטבלה.' : 'ההוספה נכשלה: ' + (err.code || err.message) + (err.detail?.why ? ` (${WHY[err.detail.why.startsWith('bad_token') ? 'bad_token' : err.detail.why] || ''} · ${err.detail.why})` : ''), 7000); }
       });
       m.querySelector('[data-csv]').addEventListener('change', async e => {
         const file = e.target.files[0]; if (!file) return;

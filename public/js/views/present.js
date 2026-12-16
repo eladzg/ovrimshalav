@@ -129,8 +129,15 @@ function presenter(ctx, { num, seq, segs, chan, saved, KEY, screenHtml, maxRevea
       const t = setInterval(tick, 1000);
       const next = () => { if (reveal < maxReveal(seq[i])) { reveal++; draw(); } else if (i < seq.length - 1) { i++; reveal = 0; draw(); } };
       const prev = () => { if (reveal > 0) { reveal--; draw(); } else if (i > 0) { i--; reveal = 0; draw(); } };
-      const exit = () => { clearInterval(t); if (document.fullscreenElement) document.exitFullscreen(); chan.close(); ctx.go(`session/${num}/lecturer`); };
-      root.addEventListener('click', e => {
+      // יציאה: קודם מסך מלא (אם יש), ואז חזרה ללשונית המרצה. גם אם יציאה ממסך מלא נכשלת, הניווט קורה.
+      const exit = () => {
+        clearInterval(t); document.removeEventListener('keydown', onKey);
+        try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch { /* */ }
+        try { chan.close(); } catch { /* */ }
+        ctx.go(`session/${num}/lecturer`);
+      };
+      // המאזינים יושבים על המצגת עצמה (ולא על #app, שנשאר בין מסכים) כדי שלא יצטברו בין כניסות
+      pres.addEventListener('click', e => {
         const b = e.target.closest('button');
         if (!b) return;
         if ('next' in b.dataset) next(); else if ('prev' in b.dataset) prev(); else if ('exit' in b.dataset) exit();

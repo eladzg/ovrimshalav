@@ -123,14 +123,15 @@ export default async function loginView(ctx, r) {
       <button class="btn">כניסה</button>
       <a href="#/forgot" class="small">שכחתי סיסמה</a>
       <p class="xs muted" style="margin:0">הכניסה לאתר כפופה ל<a href="#/policies">מדיניות ותנאי השימוש</a>.</p></form>
-      <div class="demo-entry">
+      ${(window.APP_CONFIG || {}).demoEntry === false ? '' : `<div class="demo-entry">
         <p class="small">רוצים להתרשם? אפשר להיכנס כמתמחה לדוגמה, ללא הרשמה.</p>
         <button type="button" class="btn secondary" data-demo>כניסה להתנסות</button>
         <div class="alert bad hidden" data-demo-err></div>
-      </div></div></div>`,
+      </div>`}</div></div>`,
     mount(root) {
       root.querySelector('#em').focus();
-      root.querySelector('[data-demo]').onclick = async e => {
+      const demoBtn = root.querySelector('[data-demo]');
+      if (demoBtn) demoBtn.onclick = async e => {
         const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'מכינים את ההתנסות…';
         try {
           await ctx.api.startDemo();

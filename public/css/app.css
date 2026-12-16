@@ -564,8 +564,8 @@ td.neg { color: var(--bad); font-weight: 600; }
 .cohort-form .btns .btn { width: 100%; }
 table.sched td { vertical-align: middle; }
 table.sched tr.is-block td { background: var(--bad-bg); }
-.banner .btn.on-dark { background: transparent; border: 1px solid rgba(255, 255, 255, .45); }
-.banner .btn.on-dark:hover { background: rgba(255, 255, 255, .1); }
+.banner .btn.on-dark, .live .btn.on-dark { background: transparent; border: 1px solid rgba(255, 255, 255, .45); }
+.banner .btn.on-dark:hover, .live .btn.on-dark:hover { background: rgba(255, 255, 255, .1); }
 .cal-opts { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
 .cal-opt { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); color: inherit; text-decoration: none; }
 .cal-opt:hover { border-color: var(--blue); }
@@ -781,3 +781,15 @@ html[data-spacing="wide"] p, html[data-spacing="wide"] li, html[data-spacing="wi
 .tts .tts-rate[hidden] { display: none; }
 .tts select.input { width: auto; padding: 4px 8px; min-height: 32px; }
 .tts-on { background: var(--ice); box-shadow: 0 0 0 6px var(--ice); border-radius: 4px; transition: background .2s; }
+
+/* שיעור מקוון בתוך האתר */
+.live { position: fixed; inset: 0; display: flex; flex-direction: column; background: #10161f; color: #fff; }
+.live-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border-bottom: 3px solid var(--accent, var(--blue)); min-height: 56px; }
+.live-title { display: flex; flex-direction: column; min-width: 0; text-align: center; }
+.live-title strong { font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52vw; }
+.live-title .xs { opacity: .7; }
+.live-frame { flex: 1; min-height: 0; position: relative; }
+.live-msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; font-size: 1.05rem; }
+.live-msg p { max-width: 34rem; margin: 0; }
+@media (max-width: 599px) { .live-bar .btn { padding: 6px 10px; font-size: .85rem; } .live-bar a[target] { display: none; } }
+body:has(.live) .a11y-fab { top: 70px; bottom: auto; }

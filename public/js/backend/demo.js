@@ -361,6 +361,9 @@ export class DemoBackend {
     const id = 'r' + Date.now(); this._blobs[id] = URL.createObjectURL(file);
     (this.s.recordings ||= []).push({ id, cohort_id: 'demo', num, title, path: `demo/${num}/${file.name}`, size_bytes: file.size, created_at: new Date().toISOString() }); this._save();
   }
+  async liveJoin() { throw Object.assign(new Error('demo'), { code: 'demo' }); }
+  async liveRecordings() { return []; }
+  async liveDeleteRecording() {}
   async recordingUrl(rec) { if (rec.url) return rec.url; const u = this._blobs?.[rec.id]; if (!u) throw new Error('בהדגמה הקובץ נשמר רק עד רענון הדף'); return u; }
   async deleteRecording(rec) { this.s.recordings = (this.s.recordings || []).filter(r => r.id !== rec.id); this._save(); }
   async getCohortSchedule() { return this.s.schedule || {}; }

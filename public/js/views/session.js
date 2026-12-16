@@ -21,7 +21,7 @@ export default async function sessionView(ctx, r) {
       <span class="accent-bar"></span>${constellation(num)}
       <div class="meta">מפגש ${num} · ${sessionWhen(s)}</div>
       <h1>${bidi(s.title)}</h1>
-      ${joinButton(s) ? `<div class="row">${joinButton(s)}</div>` : ''}
+      ${joinButton(s, ctx) ? `<div class="row">${joinButton(s, ctx)}</div>` : ''}
     </section>
     <nav class="tabs" aria-label="שלבי המפגש">${tabs.map(([k, l]) =>
       `<a href="#/session/${num}/${k}" ${k === tab ? 'aria-current="page"' : ''}>${l}</a>`).join('')}

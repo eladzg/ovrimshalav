@@ -4,6 +4,7 @@ window.APP_CONFIG = {
   supabaseUrl: "https://zlpgqmpbqdpkrhfzgthq.supabase.co",        // לדוגמה: "https://abcdefgh.supabase.co"
   supabaseAnonKey: "sb_publishable_rh-dESWtKajZD7tQDIt7GQ_pTTYG5VH",    // המפתח הציבורי: Publishable key (sb_publishable_...). לעולם לא את ה-Secret key!
   examDate: null,         // תאריך הבחינה כשיפורסם, בפורמט "2027-06-22"
+  live: "daily",           // שיעור מקוון בתוך האתר: "daily" (דורש את פונקציית השרת live ומפתח Daily), או "" לכיבוי
   showMyInsights: true,   // דף "ההתקדמות שלי" למתמחים. false מסתיר אותו (הנתונים עדיין נאספים)
   programName: "שלב א' – פסיכיאטריה של הילד והמתבגר",
   contactEmail: "",     // דואר לפניות בנושא פרטיות ותנאי שימוש (אם ריק: פרטי רכז/ת הנגישות, ואם גם הם ריקים: דרך המרצה)

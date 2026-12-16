@@ -98,7 +98,7 @@ export default async function dashboard(ctx) {
       ${constellation(next.num)}
       <div class="meta">המפגש הבא · ${sessionWhen(next)}${next.location ? ` · ${esc(placeText(next.location))}` : ''}</div>
       <h2 id="next-h" style="font-size:clamp(1.3rem,1rem + 1.2vw,1.9rem)">${bidi(next.title)}</h2>
-      <div class="row" style="gap:10px">${joinButton(next)}${next.accessible ? `<a class="btn" href="#/session/${next.num}">לחומר של המפגש</a>` : '<span class="meta">החומר ייפתח לקראת המפגש</span>'}
+      <div class="row" style="gap:10px">${joinButton(next, ctx)}${next.accessible ? `<a class="btn" href="#/session/${next.num}">לחומר של המפגש</a>` : '<span class="meta">החומר ייפתח לקראת המפגש</span>'}
         ${hasSchedule(ctx) ? `<button class="btn on-dark" data-cal>${icon('sessions', 16)} כל המפגשים ביומן</button>` : ''}</div>
     </section>
 

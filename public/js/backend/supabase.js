@@ -270,6 +270,21 @@ export class SupabaseBackend {
     }
     return data;
   }
+  // שיעור מקוון (Daily) דרך פונקציית השרת live
+  async live(action, payload = {}) {
+    const cohort = this.role === 'resident' ? undefined : await this.recordingCohort();
+    const { data, error } = await this.sb.functions.invoke('live', { body: { action, cohort, ...payload } });
+    if (error) {
+      let detail = null;
+      try { detail = await error.context?.json?.(); } catch { /* ignore */ }
+      const code = detail?.error || (error.context?.status === 404 ? 'not_configured' : 'network');
+      throw Object.assign(new Error(code), { code });
+    }
+    return data;
+  }
+  liveJoin(num) { return this.live('join', { num }); }
+  async liveRecordings(num) { return (await this.live('recordings', { num })).recordings || []; }
+  liveDeleteRecording(num, id) { return this.live('delete_recording', { num, id }); }
   async manage(action, payload = {}) {
     const { data, error } = await this.sb.functions.invoke('manage-users', { body: { action, ...payload } });
     if (error) {

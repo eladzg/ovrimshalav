@@ -9,10 +9,18 @@ export function hasSchedule(ctx) { return scheduled(ctx.sessions || []).length >
 // "מקום או קישור" בלוח: כשזה קישור, מציגים כפתור כניסה לשיעור ולא את הכתובת עצמה
 export const isLink = v => /^https:\/\/\S+$/i.test(String(v || '').trim());
 export const placeText = v => (isLink(v) ? 'אונליין' : String(v || ''));
-export function joinButton(s, cls = 'btn') {
-  if (!isLink(s?.location)) return '';
-  const today = new Date().toISOString().slice(0, 10);
-  if (s.date && s.date < today) return '';
+// כפתור כניסה לשיעור. עם שיעור מקוון באתר (Daily): לחדר באתר — למתמחים ביום המפגש, לצוות תמיד.
+// בלי זה: כשבלוח יש קישור חיצוני (Zoom / Teams), הכפתור פותח אותו.
+const todayIL = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date());
+export function joinButton(s, ctx, cls = 'btn') {
+  if (!s) return '';
+  const staff = ctx?.isStaff?.();
+  if (ctx?.cfg?.live === 'daily') {
+    if (!staff && s.date !== todayIL()) return '';
+    return `<a class="${cls}" href="#/live/${s.num}" data-join>${icon('video', 18)} ${staff && s.date !== todayIL() ? 'חדר השיעור' : 'כניסה לשיעור'}</a>`;
+  }
+  if (!isLink(s.location)) return '';
+  if (s.date && s.date < todayIL()) return '';
   return `<a class="${cls}" href="${esc(s.location.trim())}" target="_blank" rel="noopener" data-join>${icon('video', 18)} כניסה לשיעור</a>`;
 }
 

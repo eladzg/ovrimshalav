@@ -10,11 +10,17 @@ export async function recordingTab(ctx, s) {
   const staff = ctx.isStaff();
   let recs = [];
   try { recs = await ctx.api.getRecordings(s.num); } catch (e) { return { body: `<div class="card empty">לא הצלחנו לטעון את ההקלטות: ${esc(e.message)}</div>` }; }
+  // הקלטות מהשיעור המקוון באתר (Daily): נשמרות אוטומטית כשהמרצה מקליט
+  if (ctx.cfg?.live === 'daily') {
+    const live = await ctx.api.liveRecordings(s.num).catch(() => []);
+    recs = [...live.map((d, i) => ({ id: 'd:' + d.id, daily: d.id, link: d.link, title: `השיעור המקוון${live.length > 1 ? ` (חלק ${i + 1})` : ''}`,
+      created_at: new Date(d.start_ts * 1000).toISOString(), dur: d.duration })), ...recs];
+  }
 
   const item = r => `<li class="li rec" data-rec="${esc(r.id)}" style="flex-wrap:wrap;gap:12px">
       <span class="ico" aria-hidden="true">${icon('video', 22)}</span>
       <span style="flex:1;min-width:180px"><span style="font-weight:600;display:block">${bidi(r.title || `הקלטת מפגש ${s.num}`)}</span>
-        <span class="xs muted">${when(r.created_at)}${r.url ? ` · <bdi dir="ltr">${esc(host(r.url))}</bdi>` : (r.size_bytes ? ` · <bdi dir="ltr">${mb(r.size_bytes)}</bdi>` : '')}</span></span>
+        <span class="xs muted">${when(r.created_at)}${r.dur ? ` · ${Math.round(r.dur / 60)} דקות` : ''}${r.url ? ` · <bdi dir="ltr">${esc(host(r.url))}</bdi>` : (r.size_bytes ? ` · <bdi dir="ltr">${mb(r.size_bytes)}</bdi>` : '')}</span></span>
       <button class="btn" data-watch>${icon('play', 16)} צפייה</button>
       ${staff ? `<button class="btn ghost" data-del aria-label="מחיקת ההקלטה">מחיקה</button>` : ''}
       <div class="rec-player" data-player style="flex-basis:100%"></div>
@@ -27,7 +33,7 @@ export async function recordingTab(ctx, s) {
   const form = staff ? `
     <section class="card stack" aria-labelledby="rec-add-h">
       <h2 id="rec-add-h">הוספת הקלטה</h2>
-      <p class="small muted" style="margin:0">כל המתמחים במחזור יראו אותה כאן. אפשר להדביק קישור להקלטה (Zoom, Teams, Google Drive, OneDrive) או להעלות קובץ וידאו.</p>
+      <p class="small muted" style="margin:0">${ctx.cfg?.live === 'daily' ? 'שיעור שהוקלט בחדר השיעור באתר מופיע כאן לבד, כמה דקות אחרי סיום ההקלטה. ' : ''}אפשר גם להדביק קישור להקלטה (Zoom, Teams, Google Drive, OneDrive) או להעלות קובץ וידאו.</p>
       <form class="stack" data-link style="gap:10px">
         <div class="field"><label for="rt">כותרת</label><input id="rt" name="title" class="input" value="הקלטת מפגש ${s.num}"></div>
         <div class="field"><label for="ru">קישור להקלטה</label><input id="ru" name="url" class="input ltr" dir="ltr" type="url" placeholder="https://" required></div>
@@ -52,7 +58,8 @@ export async function recordingTab(ctx, s) {
         li.querySelector('[data-watch]').onclick = async e => {
           const b = e.currentTarget; b.disabled = true;
           try {
-            const url = await ctx.api.recordingUrl(r);
+            if (r.daily && !r.link) throw new Error('ההקלטה עוד בעיבוד. כדאי לנסות שוב בעוד כמה דקות.');
+            const url = r.daily ? r.link : await ctx.api.recordingUrl(r);
             if (r.url) { window.open(url, '_blank', 'noopener'); b.disabled = false; return; }
             const box = li.querySelector('[data-player]');
             box.innerHTML = `<video controls preload="metadata" playsinline style="width:100%;max-height:70vh;border-radius:10px;background:#000" src="${esc(url)}"></video>`;
@@ -62,7 +69,7 @@ export async function recordingTab(ctx, s) {
         };
         li.querySelector('[data-del]')?.addEventListener('click', async () => {
           if (!confirmDel()) return;
-          try { await ctx.api.deleteRecording(r); toast('ההקלטה נמחקה'); ctx.refresh(); }
+          try { await (r.daily ? ctx.api.liveDeleteRecording(s.num, r.daily) : ctx.api.deleteRecording(r)); toast('ההקלטה נמחקה'); ctx.refresh(); }
           catch (err) { toast('לא נמחקה: ' + err.message); }
         });
       });

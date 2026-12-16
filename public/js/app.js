@@ -56,6 +56,7 @@ const VIEWS = {
   me: () => import('./views/usage.js'),
   ask: () => import('./views/ask.js'),
   present: () => import('./views/present.js'),
+  live: () => import('./views/live.js'),
   notes: () => import('./views/present.js'),
   login: () => import('./views/login.js'),
   'set-password': () => import('./views/login.js'),

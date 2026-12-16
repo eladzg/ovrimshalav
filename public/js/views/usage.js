@@ -78,26 +78,18 @@ function personHtml(sum, cover, { self }) {
 }
 
 async function coverRows(ctx, events, uid) {
-  const sessions = (ctx.sessions?.length ? ctx.sessions : await ctx.api.getSessions()).filter(s => s.accessible && s.built);
-  const rows = [];
-  for (const s of sessions) {
-    const r = await ctx.api.getSessionReading(s.num).catch(() => null);
-    if (!r?.parts?.length) continue;
-    rows.push({ num: s.num, title: s.title, ...readingCoverage(events.filter(e => e.num === s.num), r, uid) });
-  }
-  return rows;
+  const sessions = (ctx.sessions?.length ? ctx.sessions : await ctx.api.getSessions()).filter(s => s.accessible && s.built !== false);
+  const reads = await Promise.all(sessions.map(s => ctx.api.getSessionReading(s.num).catch(() => null)));
+  return sessions.map((s, k) => [s, reads[k]]).filter(([, r]) => r?.parts?.length)
+    .map(([s, r]) => ({ num: s.num, title: s.title, ...readingCoverage(events.filter(e => e.num === s.num), r, uid) }));
 }
 
 async function selfCoverRows(ctx) {
-  const sessions = (ctx.sessions?.length ? ctx.sessions : await ctx.api.getSessions()).filter(s => s.accessible && s.built);
-  const rows = [];
-  for (const s of sessions) {
-    const r = await ctx.api.getSessionReading(s.num).catch(() => null);
-    if (!r?.parts?.length) continue;
-    const marked = await ctx.api.getReadingProgress(s.num).catch(() => new Set());
-    rows.push({ num: s.num, title: s.title, done: r.parts.filter(p => marked.has(p.id)).length, total: r.parts.length, expMin: r.parts.reduce((a, p) => a + p.minutes, 0) });
-  }
-  return rows;
+  const sessions = (ctx.sessions?.length ? ctx.sessions : await ctx.api.getSessions()).filter(s => s.accessible && s.built !== false);
+  const reads = await Promise.all(sessions.map(s => ctx.api.getSessionReading(s.num).catch(() => null)));
+  const withR = sessions.map((s, k) => [s, reads[k]]).filter(([, r]) => r?.parts?.length);
+  const marks = await Promise.all(withR.map(([s]) => ctx.api.getReadingProgress(s.num).catch(() => new Set())));
+  return withR.map(([s, r], k) => ({ num: s.num, title: s.title, done: r.parts.filter(p => marks[k].has(p.id)).length, total: r.parts.length, expMin: r.parts.reduce((a, p) => a + p.minutes, 0) }));
 }
 
 // ---------- מפת כיול: איפה הביטחון גבוה מהידיעה, ואיפה נמוך ממנה ----------
@@ -210,7 +202,7 @@ export async function adminUsage(ctx, cid, r) {
   const res = new Set(people.filter(p => p.activated_at).map(p => p.id));
   const names = Object.fromEntries(people.map(p => [p.id, p.full_name]));
   const events = allEv.filter(e => res.has(e.user_id));
-  const sessions = allSessions.filter(s => s.built);
+  const sessions = allSessions.filter(s => s.built !== false);   // בשרת אין שדה built: מפגש בלי פרק קריאה פשוט יסונן לפי readings
   const sub = `<nav class="row subnav" aria-label="סוג הניתוח">${VIEWS.map(([k, l]) => `<a class="chip ${k === v ? '' : 'gray'}" href="#/admin/usage?v=${k}" ${k === v ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
   const note = `<p class="xs muted">הזמנים הם זמן פעיל בלבד: האתר גלוי על המסך ויש פעילות (גלילה, הקלדה, לחיצה). אחרי יותר מדקה וחצי בלי פעילות השעון נעצר, ובשאלות אחרי שתיים וחצי. ${api.demo ? 'במצב הדגמה מוצגים נתונים מדומים של עשרה מתמחים.' : ''}</p>`;
   if (!res.size) return { html: sub + '<div class="card empty">עוד אין מתמחים פעילים במחזור.</div>' };
@@ -263,6 +255,7 @@ async function session({ ctx, r, events, res, sessions, readings }) {
   const withR = sessions.filter(s => readings[s.num]);
   const n = Number(r.query.get('n')) || withR[withR.length - 1]?.num;
   const s = withR.find(x => x.num === n);
+  if (!withR.length) return { html: '<div class="card empty">לא נמצאו פרקי הכנה של מפגשים. אם החומר כבר הועלה, כדאי לרענן את הדף.</div>' };
   const pick = `<label class="row small">מפגש <select class="input" style="width:auto" data-pick>${withR.map(x => `<option value="${x.num}" ${x.num === n ? 'selected' : ''}>${x.num}. ${esc(x.title)}</option>`).join('')}</select></label>`;
   if (!s) return { html: pick };
   const ev = events.filter(e => e.num === n);

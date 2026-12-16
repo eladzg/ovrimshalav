@@ -44,10 +44,10 @@ export function toast(msg, ms = 2600) {
   setTimeout(() => t.remove(), ms);
 }
 
-export function modal(innerHtml, { onMount, label = 'חלון' } = {}) {
+export function modal(innerHtml, { onMount, label = 'חלון', wide = false } = {}) {
   const back = document.createElement('div');
   back.className = 'modal-back';
-  back.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(label)}">${innerHtml}</div>`;
+  back.innerHTML = `<div class="modal${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(label)}">${innerHtml}</div>`;
   const prev = document.activeElement;
   const close = () => { back.remove(); document.removeEventListener('keydown', onKey); prev?.focus?.(); };
   const onKey = e => { if (e.key === 'Escape') close(); };

@@ -21,8 +21,8 @@ const dayName = s => 'יום ' + DAYS[new Date(s + 'T00:00:00Z').getUTCDay()];
 
 function showMail(subject, html) {
   modal(`<div class="stack"><div class="row between"><strong>${esc(subject)}</strong><button class="btn ghost sm" data-close>סגירה</button></div>
-    <iframe title="המייל" sandbox="" style="width:min(620px,80vw);height:70vh;border:1px solid var(--line);border-radius:8px;background:#F1F4F7"></iframe></div>`,
-    { label: 'תצוגת מייל', onMount: m => { m.querySelector('iframe').srcdoc = html; } });
+    <iframe title="המייל" sandbox="" style="width:100%;height:75vh;border:1px solid var(--line);border-radius:8px;background:#F1F4F7"></iframe></div>`,
+    { label: 'תצוגת מייל', wide: true, onMount: m => { m.querySelector('iframe').srcdoc = html; } });
 }
 
 export async function adminReminders(ctx, cid) {

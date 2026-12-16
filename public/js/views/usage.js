@@ -223,14 +223,21 @@ async function overview({ events, res, names, sessions, readings }) {
   const maxH = Math.max(1, ...weeks.map(w => w.sec / 3600));
   const funnels = sessions.filter(s => readings[s.num]).map(s => ({ s, f: funnel(events, s.num, readings[s.num], res) }));
   // מי צריך תשומת לב
+  const todayStr = new Date().toLocaleDateString('en-CA');
+  const pastF = funnels.filter(x => x.s.date && x.s.date < todayStr);
+  const nextF = funnels.filter(x => x.s.date && x.s.date >= todayStr).sort((a, b) => a.s.date.localeCompare(b.s.date))[0];
+  const nextDays = nextF ? Math.round((new Date(nextF.s.date + 'T00:00') - new Date(todayStr + 'T00:00')) / 86400000) : null;
   const last = {}; events.forEach(e => { if (!last[e.user_id] || e.at > last[e.user_id]) last[e.user_id] = e.at; });
   const flags = [];
   for (const u of res) {
     const sum = userSummary(events, u); const why = [];
     const days = last[u] ? Math.floor((Date.now() - new Date(last[u])) / 86400000) : null;
     if (days == null) why.push('לא נמדדה פעילות'); else if (days >= 10) why.push(`ללא פעילות ${days} ימים`);
-    const lastF = funnels[funnels.length - 1];
-    if (lastF && lastF.f.cov[u]?.total && lastF.f.cov[u].done / lastF.f.cov[u].total < 0.4) why.push(`נקראו ${lastF.f.cov[u].done} מתוך ${lastF.f.cov[u].total} חלקים במפגש ${lastF.s.num}`);
+    // קריאה: המפגש הקרוב (רק כשהוא בעוד 3 ימים או פחות), ומפגשים שכבר התקיימו ופרק ההכנה שלהם כמעט לא נקרא
+    const low = x => x.f.cov[u]?.total && x.f.cov[u].done / x.f.cov[u].total < 0.4;
+    if (nextF && nextDays <= 3 && low(nextF)) why.push(`לקראת מפגש ${nextF.s.num} (${nextDays === 0 ? 'היום' : nextDays === 1 ? 'מחר' : `בעוד ${nextDays} ימים`}): נקראו ${nextF.f.cov[u].done} מתוך ${nextF.f.cov[u].total} חלקים`);
+    const missed = pastF.filter(low).map(x => x.s.num);
+    if (missed.length) why.push(`${missed.length === 1 ? 'פרק ההכנה של מפגש' : 'פרקי ההכנה של מפגשים'} ${missed.join(', ')} ${missed.length === 1 ? 'כמעט לא נקרא' : 'כמעט לא נקראו'}`);
     if (sum.q >= 10 && sum.fastPct > 0.2) why.push(`${P(sum.fastPct)} תשובות מהירות מאוד (ייתכן ניחוש)`);
     if (why.length) flags.push({ u, why });
   }

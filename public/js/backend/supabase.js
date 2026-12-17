@@ -115,6 +115,13 @@ export class SupabaseBackend {
   async getCohortNotify(cid) { return (await this._sel(this.sb.from('cohort_notify').select('*').eq('cohort_id', cid)))[0] || { mode: 'off', start_num: 2, lecturer_digest: true, live_mode: null }; }
   setCohortNotify(cid, mode, start, digest, live = null) { return this._rpc('set_cohort_notify', { p_cohort: cid, p_mode: mode, p_start: start, p_digest: digest, p_live: live || '' }); }
   getEmailLog(cid) { return this._sel(this.sb.from('email_log').select('id, user_id, kind, num, day, topics, subject, status, detail, created_at').eq('cohort_id', cid).order('created_at', { ascending: false }).limit(80)); }
+  async getSentEmails() {
+    const rows = await this._sel(this.sb.from('email_log').select('id, user_id, kind, subject, status, detail, created_at').in('status', ['sent', 'failed']).order('created_at', { ascending: false }).limit(200));
+    const ids = [...new Set(rows.map(r => r.user_id).filter(Boolean))];
+    const ppl = ids.length ? await this._sel(this.sb.from('profiles').select('id, full_name, email').in('id', ids)) : [];
+    const by = Object.fromEntries(ppl.map(p => [p.id, p]));
+    return rows.map(r => ({ ...r, name: by[r.user_id]?.full_name || '', email: by[r.user_id]?.email || '' }));
+  }
   async getEmailHtml(id) { return (await this._sel(this.sb.from('email_log').select('html').eq('id', id)))[0]?.html || ''; }
   async reminders(action, cid, payload = {}) {
     const { data, error } = await this._invoke('reminders', { body: { action, cohort: cid, ...payload } });

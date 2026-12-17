@@ -3,6 +3,7 @@ import { esc, bidi, toast, modal, confirmBox } from '../ui.js';
 
 const KIND = { live: 'לפני המפגש', open: 'פתיחת הפרק', review: 'חבילת חזרה', pace: 'קצב קריאה', questions: 'שאלות לפני המפגש' };
 const MODE = { off: 'כבוי', dry: 'ניסיון: רק רושמים מה היה נשלח', live: 'שליחה אמיתית' };
+const MAILKIND = { resident: 'תזכורת', digest: 'סיכום למרצה', live: 'לפני המפגש', test: 'ניסיון', reset: 'איפוס סיסמה' };
 const STATUS = { dry: ['gray', 'ניסיון'], sent: ['ok', 'נשלח'], failed: ['bad', 'נכשל'] };
 const ERR = {
   not_configured: 'פונקציית השרת reminders עוד לא הוקמה ב-Supabase.',
@@ -34,11 +35,11 @@ export async function adminReminders(ctx, cid) {
   const html = `
     <section class="card stack" aria-labelledby="rm-h">
       <h2 id="rm-h">תזכורות במייל למתמחים</h2>
-      <p class="small" style="margin:0">לכל מתמחה עד שלוש תזכורות בשבוע, לפי מה שהוא עשה בפועל: כשפרק ההכנה נפתח (היום שאחרי המפגש), באמצע השבוע רק למי שמפגר אחרי קצב הקריאה, יומיים לפני המפגש למי שלא סיים את השאלות, שעה לפני המפגש עצמו עם קישור לחדר השיעור, וחבילת חזרה קצרה לפי הנושאים החלשים שלו (אחרי 20 תשובות לפחות). לא בשבת ובחגים; ביום שישי עד 12:00. כל מתמחה יכול לשנות את השעה או להפסיק בהגדרות או בקישור בכל מייל.</p>
+      <p class="small" style="margin:0">לכל מתמחה עד שלוש תזכורות בשבוע, לפי מה שהוא עשה בפועל: כשפרק ההכנה נפתח (היום שאחרי המפגש), באמצע השבוע רק למי שמפגר אחרי קצב הקריאה, יומיים לפני המפגש למי שלא סיים את השאלות, חצי שעה לפני המפגש עצמו עם קישור לחדר השיעור, וחבילת חזרה קצרה לפי הנושאים החלשים שלו (אחרי 20 תשובות לפחות). לא בשבת ובחגים; ביום שישי עד 12:00. כל מתמחה יכול לשנות את השעה או להפסיק בהגדרות או בקישור בכל מייל.</p>
       <form class="stack" data-cfg style="gap:12px">
         <fieldset style="border:0;padding:0;margin:0" class="stack"><legend class="small" style="font-weight:600;margin-bottom:6px">מצב</legend>
           ${Object.entries(MODE).map(([k, l]) => `<label class="row small" style="gap:8px"><input type="radio" name="mode" value="${k}" ${cfg.mode === k ? 'checked' : ''}> ${l}</label>`).join('')}</fieldset>
-        <label class="row small" style="gap:10px">תזכורת שעה לפני המפגש <select class="input" style="width:auto" name="live">
+        <label class="row small" style="gap:10px">תזכורת חצי שעה לפני המפגש <select class="input" style="width:auto" name="live">
           ${[['', 'כמו שאר התזכורות'], ['off', 'כבויה'], ['dry', 'ניסיון'], ['live', 'שליחה אמיתית']].map(([v, l]) => `<option value="${v}" ${(cfg.live_mode || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="row small" style="gap:10px">להתחיל לקראת מפגש <select class="input" style="width:auto;max-width:420px" name="start">${sessions.map(s => `<option value="${s.num}" ${s.num === cfg.start_num ? 'selected' : ''}>${s.num}. ${esc(s.title.slice(0, 50))}</option>`).join('')}</select></label>
         <label class="row small" style="gap:8px"><input type="checkbox" name="digest" ${cfg.lecturer_digest ? 'checked' : ''}> סיכום למרצים יומיים לפני כל מפגש (מי מפגר, ואילו שאלות המחזור פספס)</label>
@@ -61,8 +62,24 @@ export async function adminReminders(ctx, cid) {
         </tbody></table></div>` : '<p class="small muted" style="margin:0">עוד לא נשלחו מיילים.</p>'}
     </section>`;
 
+  // כל המיילים שיצאו בפועל, מכל המחזורים (גם איפוסי סיסמה). למנהלים בלבד
+  let allHtml = '';
+  if (ctx.profile?.role === 'admin') {
+    const sent = await api.getSentEmails().catch(() => []);
+    allHtml = `<section class="card stack" aria-labelledby="all-h">
+      <h2 id="all-h">כל המיילים שנשלחו</h2>
+      <p class="small" style="margin:0">מכל המחזורים, כולל איפוסי סיסמה. רק מה שיצא בפועל או נכשל בשליחה, בלי מצב ניסיון. תוכן מייל איפוס לא נשמר, כי יש בו את הסיסמה הזמנית.</p>
+      ${sent.length ? `<div class="table-wrap"><table class="data wide"><thead><tr><th>מתי</th><th>למי</th><th>סוג</th><th>נושא</th><th>מצב</th><th></th></tr></thead><tbody>
+        ${sent.map(x => `<tr><td class="small nowrap num">${new Date(x.created_at).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
+          <td class="small">${esc(x.name || '')}<div class="xs muted ltr">${esc(x.email || '')}</div></td>
+          <td class="small nowrap">${MAILKIND[x.kind] || esc(x.kind)}</td><td class="small">${esc(x.subject)}</td>
+          <td><span class="chip ${STATUS[x.status]?.[0] || 'gray'}" ${x.detail ? `title="${esc(x.detail)}"` : ''}>${STATUS[x.status]?.[1] || esc(x.status)}</span></td>
+          <td>${x.kind === 'reset' ? '' : `<button class="btn ghost sm" data-log="${x.id}" data-subj="${esc(x.subject)}">הצגה</button>`}</td></tr>`).join('')}
+        </tbody></table></div>` : '<p class="small muted" style="margin:0">עוד לא נשלחו מיילים.</p>'}
+    </section>`;
+  }
   return {
-    html,
+    html: html + allHtml,
     mount(root) {
       const f = root.querySelector('[data-cfg]');
       f.addEventListener('submit', async e => {

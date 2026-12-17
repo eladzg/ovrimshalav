@@ -191,7 +191,7 @@ export class SupabaseBackend {
   async _schedule(cid) {
     if (!cid) return {};
     const rows = await this._sel(this.sb.from('cohort_schedule').select('*').eq('cohort_id', cid)).catch(() => []);
-    return Object.fromEntries(rows.map(x => [x.num, { date: x.day, start_time: x.start_time.slice(0, 5), end_time: x.end_time.slice(0, 5), location: x.location, note: x.note, remind: x.remind_before ?? 30 }]));
+    return Object.fromEntries(rows.map(x => [x.num, { date: x.day, start_time: x.start_time.slice(0, 5), end_time: x.end_time.slice(0, 5), location: x.location, note: x.note, remind: x.remind_before ?? 30, remindNote: x.remind_note || '' }]));
   }
   async getCohort(cid) {
     return this._sel(this.sb.from('cohorts').select('id, name, meet_weekday, meet_start, meet_end, meet_location, cal_token').eq('id', cid).maybeSingle());

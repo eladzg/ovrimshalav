@@ -378,7 +378,7 @@ export class DemoBackend {
   async getCohortSchedule() { return this.s.schedule || {}; }
   async saveCohortSchedule(cid, st, rows) {
     this.s.cohortMeet = { meet_weekday: st.weekday, meet_start: st.start, meet_end: st.end, meet_location: st.location };
-    this.s.schedule = Object.fromEntries(rows.map(r => [r.num, { date: r.day, start_time: r.start, end_time: r.end, location: r.location, note: r.note || '', remind: r.remind ?? 30 }]));
+    this.s.schedule = Object.fromEntries(rows.map(r => [r.num, { date: r.day, start_time: r.start, end_time: r.end, location: r.location, note: r.note || '', remind: r.remind ?? 30, remindNote: r.remind_note || '' }]));
     this._save(); return rows.length;
   }
   // הוראה בזמן אמת: אותו חישוב כמו jit_brief בשרת, על נתוני ההדגמה

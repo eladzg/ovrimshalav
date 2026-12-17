@@ -22,6 +22,7 @@ export async function adminCohort(ctx, cid, cohorts) {
   let notes = {};
   // כמה זמן לפני כל מפגש יוצא מייל התזכורת עם הקישור לחדר (בדקות). ברירת מחדל: חצי שעה. 0: בלי תזכורת
   const remind = Object.fromEntries(list.map(x => [x.num, saved[x.num]?.remind ?? 30]));
+  const rnote = Object.fromEntries(list.map(x => [x.num, saved[x.num]?.remindNote || '']));
   const remindCell = (n, past) => {
     if (past) return '<span class="xs muted">—</span>';
     const v = remind[n] ?? 30, h = Math.floor(v / 60), m = v % 60;
@@ -29,7 +30,8 @@ export async function adminCohort(ctx, cid, cohorts) {
       <select class="input sm" data-rh="${n}" aria-label="שעות">${Array.from({ length: 13 }, (_, i) => `<option value="${i}" ${i === h ? 'selected' : ''}>${i} ש'</option>`).join('')}</select>
       <select class="input sm" data-rm="${n}" aria-label="דקות">${[0, 15, 30, 45].map(i => `<option value="${i}" ${i === m ? 'selected' : ''}>${i} ד'</option>`).join('')}</select>
       ${v ? '' : '<span class="xs muted">בלי</span>'}
-      ${hasSaved && saved[n] ? `<button type="button" class="btn ghost sm" data-sendnow="${n}">שליחה עכשיו</button>` : ''}</span>`;
+      ${hasSaved && saved[n] ? `<button type="button" class="btn ghost sm" data-sendnow="${n}">שליחה עכשיו</button>` : ''}</span>
+      <input class="input sm" data-rnote="${n}" maxlength="500" value="${esc(rnote[n] || '')}" placeholder="הודעה מיוחדת למפגש (לא חובה)" aria-label="הודעה מיוחדת במייל של מפגש ${n}" style="margin-top:6px;width:100%;min-width:220px">`;
   };
   const name = cohorts.find(c => c.id === cid)?.name || cohort?.name || '';
 
@@ -45,7 +47,7 @@ export async function adminCohort(ctx, cid, cohorts) {
         <div class="field wide"><label for="cl">מקום או קישור</label><input id="cl" name="location" class="input" value="${esc(st.location)}" placeholder="חדר ישיבות, או קישור לזום או ל-Teams (יוצג למתמחים ככפתור כניסה לשיעור)"></div>
         <div class="field btns"><button class="btn" type="submit">${hasSaved ? 'בנייה מחדש' : 'בניית הלוח'}</button></div>
       </form>
-      <p class="xs muted" style="margin:0">לכל מפגש אפשר לקבוע בטבלה כמה זמן לפניו יוצא למתמחים ולמרצים מייל עם קישור לחדר השיעור (ברירת מחדל: חצי שעה; 0 שעות ו-0 דקות: בלי מייל). השינוי נכנס לתוקף בשמירת הלוח.</p>
+      <p class="xs muted" style="margin:0">לכל מפגש אפשר לקבוע בטבלה כמה זמן לפניו יוצא למתמחים ולמרצים מייל עם קישור לחדר השיעור (ברירת מחדל: חצי שעה; 0 שעות ו-0 דקות: בלי מייל). אפשר גם להוסיף הודעה מיוחדת למפגש, שתופיע במייל. השינויים נכנסים לתוקף בשמירת הלוח; "שליחה עכשיו" שולחת מיד, עם ההודעה שבתיבה.</p>
       ${hasSaved ? '<p class="xs muted" style="margin:0">שינוי שעה או מקום חל על כל המפגשים אחרי השמירה. "בנייה מחדש" מחשבת מחדש רק מפגשים שעוד לא התקיימו, החל מהתאריך שבשדה "המפגש הבא". שינוי של מפגש בודד עושים ישירות בטבלה.</p>' : ''}
     </section>
     <section class="card stack" data-plan></section>
@@ -146,12 +148,13 @@ export async function adminCohort(ctx, cid, cohorts) {
           </tbody></table></div>
           <div class="row" style="gap:12px"><button class="btn" data-save>שמירת הלוח</button>
             <span class="xs muted">אחרי השמירה הלוח מתעדכן אצל המתמחים מיד, וביומנים של מי שנרשם למנוי בדרך כלל תוך כמה שעות.</span></div>`;
+        planBox.querySelectorAll('[data-rnote]').forEach(inp => inp.oninput = () => { rnote[Number(inp.dataset.rnote)] = inp.value; });
         planBox.querySelectorAll('[data-sendnow]').forEach(btn => btn.onclick = async () => {
           const n = Number(btn.dataset.sendnow);
           if (!(await confirmBox(`לשלוח עכשיו לכל המתמחים והמרצים של המחזור מייל עם קישור לחדר השיעור של מפגש ${n}?`, { ok: 'שליחה' }))) return;
           btn.disabled = true;
           try {
-            const r = await api.reminders('send_live', cid, { num: n });
+            const r = await api.reminders('send_live', cid, { num: n, note: rnote[n] || '' });
             toast(`נשלח ל-${r.sent}` + (r.already ? `, ${r.already} כבר קיבלו היום` : '') + (r.failed ? `, ${r.failed} נכשלו` : ''), 6000);
           } catch (err) {
             toast({ demo: 'במצב הדגמה לא נשלחים מיילים.', past_session: 'המפגש כבר התקיים.', no_session: 'המפגש עוד לא נשמר בלוח.' }[err.code] || 'לא נשלח: ' + (err.message || err.code), 6000);
@@ -185,7 +188,7 @@ export async function adminCohort(ctx, cid, cohorts) {
           const loc = (f.elements.location.value || '').trim();   // המקום נקרא ברגע השמירה (שינוי שלו לא מצייר מחדש את הטבלה)
           try {
             await api.saveCohortSchedule(cid, { weekday: s.weekday, start: s.start, end: s.end, location: loc },
-              rows.map(r => ({ num: r.num, day: r.day, start: s.start, end: s.end, location: loc, note: r.holiday ? r.holiday.name : '', remind: remind[r.num] ?? 30 })));
+              rows.map(r => ({ num: r.num, day: r.day, start: s.start, end: s.end, location: loc, note: r.holiday ? r.holiday.name : '', remind: remind[r.num] ?? 30, remind_note: (rnote[r.num] || '').trim() })));
             ctx.sessions = await api.getSessions();
             toast('הלוח נשמר');
             ctx.refresh();

@@ -74,7 +74,7 @@ export function readingStats(events, reading, residents = null) {
     };
   });
   const hardBlocks = rows.flatMap(r => r.blocks.filter(b => b.readers >= MIN_READERS && b.friction != null && b.text).map(b => ({ ...b, part: r.id, partTitle: r.title, partK: r.k })))
-    .sort((a, b) => b.friction - a.friction).slice(0, 10);
+    .sort((a, b) => b.friction - a.friction).slice(0, 16);
   return { parts: rows, hardBlocks, speed };
 }
 

@@ -295,7 +295,7 @@ async function session({ ctx, r, events, res, sessions, readings }) {
       </tbody></table></div>
       <p class="xs muted" style="margin:0">"מול הצפוי" מנורמל לקצב הקריאה של כל מתמחה, כך שקורא איטי לא נראה "תקוע" בכל מקום. רפרוף: פחות מ-40% מהזמן הצפוי או שלא הגיע לסוף החלק.</p></section>
     <section class="card stack"><h2>הקטעים שדרשו הכי הרבה זמן</h2>
-      ${rs.hardBlocks.length ? `<ol class="brief-list">${rs.hardBlocks.map(b => `<li><div class="small">${esc(trim(b.text, 200))}</div>
+      ${rs.hardBlocks.length ? `<ol class="brief-list">${rs.hardBlocks.slice(0, 10).map(b => `<li><div class="small">${esc(trim(b.text, 200))}</div>
         <div class="row xs muted" style="gap:10px"><a href="#/session/${n}/prep/${encodeURIComponent(b.part)}">${bidi(b.partTitle)}</a><span>${ratioBar(b.ratio)}</span><span>${b.readers} קוראים</span>${b.back >= 0.3 ? `<span>חזרו אליו בממוצע ${b.back.toFixed(1)} פעמים</span>` : ''}</div></li>`).join('')}</ol>` : `<p class="small muted">צריך לפחות ${MIN_READERS} קוראים לכל קטע.</p>`}
     </section>
     ${slides.length ? `<section class="card stack"><h2>שקפים שנשארו עליהם הכי הרבה זמן</h2>

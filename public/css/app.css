@@ -822,3 +822,7 @@ body.route-loading { cursor: progress; }
 .present .deck-src .src-q { background: #1F2A3B; color: #E6EAF0; border-radius: 10px; padding: 1.6vh 1.6vw; max-width: 70ch; }
 .present .deck-src .src-q blockquote { font-size: clamp(1rem, .7rem + .9vw, 1.5rem); }
 .present .stage:has(.deck-steps) { align-items: safe center; overflow: auto; }
+.present .deck-read { max-width: 70ch; font-size: clamp(1.05rem, .7rem + 1vw, 1.7rem); line-height: 1.6; color: #E6EAF0; }
+.present .deck-read .hy { background: #2B2618; color: #F2E6C9; border-radius: 10px; padding: 1.4vh 1.4vw; }
+.present .deck-read table { color: inherit; font-size: .8em; }
+.present .deck-read th, .present .deck-read td { border-color: #3A4658; }

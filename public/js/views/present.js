@@ -2,7 +2,7 @@
 import { esc, rich, bidi, icon, LETTERS, constellation, icdAttr } from '../ui.js';
 import { renderBlocks, wireBlocks } from './blocks.js';
 import { topicName } from './common.js';
-import { deckSeq, deckScreen, deckMaxReveal } from './lessondeck.js';
+import { deckSeq, deckSegs, deckScreen, deckMaxReveal, hydrateDeck } from './lessondeck.js';
 
 export default async function presentView(ctx, r) {
   if (!ctx.isStaff()) { ctx.go(''); return null; }
@@ -59,11 +59,11 @@ export default async function presentView(ctx, r) {
 }
 
 async function lessonDeckView(ctx, s, num) {
-  const deck = await ctx.api.getLessonDeck(num).catch(() => null);
+  const deck = await hydrateDeck(ctx, await ctx.api.getLessonDeck(num).catch(() => null), num);
   const back = `<a class="btn" href="#/session/${num}/lecturer">ללשונית המרצה</a>`;
-  if (!deck?.items?.length) return { active: 'sessions', title: `מצגת השיעור · מפגש ${num}`, main: `<div class="card empty stack"><p>עוד לא נוצרה מצגת שיעור למפגש הזה. יוצרים אותה בלשונית המרצה, כשמספיק מתמחים ענו על שאלות המפגש.</p>${back}</div>` };
+  if (!deck?.items?.length && !deck?.reading?.length) return { active: 'sessions', title: `מצגת השיעור · מפגש ${num}`, main: `<div class="card empty stack"><p>עוד לא נוצרה מצגת שיעור למפגש הזה. יוצרים אותה בלשונית המרצה, כשמספיק מתמחים ענו על שאלות המפגש.</p>${back}</div>` };
   const seq = deckSeq(deck);
-  const segs = [{ title: 'פתיחה', min: 3 }, ...deck.items.map((x, k) => ({ title: `שאלה ${k + 1}`, min: Math.max(6, Math.floor(80 / deck.items.length)) })), { title: 'סיכום', min: 5 }];
+  const segs = deckSegs(deck);
   const KEY = 'stagea-deck-' + num;
   const chan = new BroadcastChannel(KEY);
   const saved = JSON.parse(sessionStorage.getItem(KEY) || '{}');

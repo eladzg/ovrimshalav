@@ -204,7 +204,7 @@ export class SupabaseBackend {
   setExamTime(userId, pct) { return this._rpc('set_exam_time', { p_user: userId, p_pct: pct }); }
   // ---------- מצגת השיעור ----------
   lessonCandidates(cid, num) { return this._rpc('lesson_deck_candidates', { p_cohort: cid, p_num: num }); }
-  saveLessonDeck(cid, num, ids) { return this._rpc('save_lesson_deck', { p_cohort: cid, p_num: num, p_ids: ids }); }
+  saveLessonDeck(cid, num, ids, reading = []) { return this._rpc('save_lesson_deck', { p_cohort: cid, p_num: num, p_ids: ids, p_reading: reading }); }
   shareLessonDeck(cid, num, on) { return this._rpc('set_lesson_deck_shared', { p_cohort: cid, p_num: num, p_shared: !!on }); }
   async getLessonDeck(num) {
     const cid = this.role === 'resident' ? null : await this.recordingCohort();

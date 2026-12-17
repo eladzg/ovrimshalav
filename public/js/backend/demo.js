@@ -427,11 +427,14 @@ export class DemoBackend {
       x.n++; if (e.data.ok) x.ok++; else if (e.data.conf === 2) x.cw++; x.dist[e.data.choice]++;
       per[e.user_id] = (per[e.user_id] || 0) + 1;
     }
-    return { residents: res.size, answered: Object.values(per).filter(v => v >= 5).length, st };
+    const rd = {};
+    for (const e of await this.getEvents({ num, kinds: ['read'] })) if (res.has(e.user_id)) (rd[e.user_id] ||= new Set()).add(e.part);
+    const ans = Object.keys(per).filter(u => per[u] >= 5), rdu = Object.keys(rd).filter(u => rd[u].size >= 3);
+    return { residents: res.size, answered: ans.length, readers: rdu.length, active: new Set([...ans, ...rdu]).size, st };
   }
   async lessonCandidates(cid, num) {
     if (!this._staff()) throw new Error('not_allowed');
-    const { residents, answered, st } = await this._deckStats(cid, num);
+    const { residents, answered, readers, active, st } = await this._deckStats(cid, num);
     const need = Math.max(Math.min(3, residents), Math.ceil(residents * 0.5), 1);
     const all = Object.values(await this._all()).filter(q => q.session === num);
     const score = x => x.n ? (1 - x.ok / x.n) + 0.5 * x.cw / x.n : -1;
@@ -439,15 +442,16 @@ export class DemoBackend {
       .sort((a, b) => ((a.n >= 3) === (b.n >= 3) ? score(b) - score(a) || a.ord - b.ord : a.n >= 3 ? -1 : 1));
     const nq = items.filter(x => x.n >= 3).length;
     const d = this.s.decks?.[num];
-    return { residents, answered, need, questions_with_data: nq, ready: residents > 0 && answered >= need && nq >= 3, items,
-      deck: d ? { created_at: d.created_at, shared: d.shared, ids: d.items.map(x => x.question_id), answered: d.answered } : null };
+    return { residents, answered, readers, active, need, questions_with_data: nq, ready: residents > 0 && active >= need && (nq >= 3 || readers >= need), items,
+      deck: d ? { created_at: d.created_at, shared: d.shared, ids: d.items.map(x => x.question_id), reading: d.reading || [], answered: d.answered, readers: d.readers } : null };
   }
-  async saveLessonDeck(cid, num, ids) {
+  async saveLessonDeck(cid, num, ids, reading = []) {
     const c = await this.lessonCandidates(cid, num);
     if (!c.ready) throw new Error('not_ready');
     const by = Object.fromEntries(c.items.map(x => [x.question_id, x]));
     const items = ids.filter(id => by[id]).map(id => { const { question_id, n, ok, cw, dist } = by[id]; return { question_id, n, ok, cw, dist }; });
-    (this.s.decks ||= {})[num] = { items, residents: c.residents, answered: c.answered, shared: this.s.decks?.[num]?.shared || false, created_at: new Date().toISOString() };
+    const rd = reading.slice(0, 8).map(({ part, block, ratio, back, revisit, readers, question_id }) => ({ part, block, ratio, back, revisit, readers, question_id: by[question_id] ? question_id : null }));
+    (this.s.decks ||= {})[num] = { items, reading: rd, residents: c.residents, answered: c.answered, readers: c.readers, shared: this.s.decks?.[num]?.shared || false, created_at: new Date().toISOString() };
     this._save(); return { count: items.length };
   }
   async shareLessonDeck(cid, num, on) { const d = this.s.decks?.[num]; if (!d) throw new Error('no_deck'); d.shared = !!on; this._save(); return d.shared; }

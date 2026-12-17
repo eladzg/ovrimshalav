@@ -6,6 +6,16 @@ const ERR = {
   'Email not confirmed': 'החשבון עוד לא הופעל. יש לפתוח את קישור ההזמנה שהתקבל מהמרצה.',
   'User is banned': 'הגישה לחשבון הושבתה. אפשר לפנות למרצה.',
 };
+const RESET_ERR = {
+  invalid_code: 'הסיסמה הזמנית שגויה, פגה או כבר נוצלה. אפשר לשלוח סיסמה זמנית חדשה.',
+  weak_password: 'הסיסמה החדשה לא עומדת בדרישות.',
+  same_password: 'הסיסמה החדשה צריכה להיות שונה מהזמנית.',
+  not_configured: 'איפוס עצמי עוד לא הופעל באתר. אפשר לבקש מהמרצה קישור איפוס.',
+  bad_email: 'כתובת הדואר לא תקינה.',
+};
+// סיסמה זמנית שהוקלדה במסך הכניסה עוברת למסך הסיסמה החדשה בזיכרון בלבד, לא בכתובת ולא באחסון
+let pending = { email: '', code: '' };
+const looksTemp = p => /^[A-Za-z2-9]{12}$/.test(p);
 const msg = e => {
   const m = String(e.message || '');
   if (/at least one character of each/i.test(m) || e.code === 'weak_password') return 'הסיסמה צריכה לכלול אות קטנה ואות גדולה באנגלית וגם ספרה.';
@@ -29,10 +39,71 @@ export default async function loginView(ctx, r) {
     <h1>עוברים שלב</h1>
     <p>פורטל למידה למתמחים ברפואה שמכין אתכם לשלב הבא</p></div>`;
 
+  // איפוס עצמי: שלב 1 מבקשים סיסמה זמנית במייל; שלב 2 (גם מקישור המייל וגם ממסך הכניסה) קובעים סיסמה חדשה
   if (mode === 'forgot') {
-    return { bare: true, title: 'שכחתי סיסמה', main: `<div class="auth">${side}<div class="form"><div class="stack" style="width:min(380px,100%)">
-      <h2>שכחת סיסמה?</h2><p>אפשר לבקש מהמרצה קישור איפוס. הקישור חד-פעמי, ודרכו קובעים סיסמה חדשה.</p>
-      <a class="btn ghost" href="#/login" style="align-self:flex-start">חזרה להתחברות</a></div></div></div>` };
+    return { bare: true, title: 'שכחתי סיסמה', main: `<div class="auth">${side}<div class="form"><form data-form novalidate style="width:min(380px,100%)">
+      <h2>שכחת סיסמה?</h2>
+      <p>נשלח אליכם במייל סיסמה זמנית. נכנסים איתה, ומיד אחר כך קובעים סיסמה חדשה. עד אז הסיסמה הקיימת ממשיכה לעבוד.</p>
+      <div class="field"><label for="em">דואר אלקטרוני</label><input id="em" class="input ltr" type="email" autocomplete="username" required dir="ltr"></div>
+      <div class="alert bad hidden" data-err></div>
+      <button class="btn">שליחת סיסמה זמנית</button>
+      <a href="#/login" class="small">חזרה להתחברות</a></form></div></div>`,
+      mount(root) {
+        const f = root.querySelector('[data-form]'), em = root.querySelector('#em'), err = root.querySelector('[data-err]');
+        em.value = pending.email || ''; em.focus();
+        f.addEventListener('submit', async e => {
+          e.preventDefault(); err.classList.add('hidden');
+          const email = em.value.trim();
+          if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err.textContent = 'כתובת הדואר לא תקינה.'; return err.classList.remove('hidden'); }
+          const btn = f.querySelector('button'); btn.disabled = true;
+          try { await ctx.api.resetRequest(email); pending = { email, code: '' }; ctx.go('reset?sent=1'); }
+          catch (ex) { err.textContent = RESET_ERR[ex.code] || 'לא הצלחנו לשלוח כרגע. כדאי לנסות שוב בעוד כמה דקות.'; err.classList.remove('hidden'); btn.disabled = false; }
+        });
+      } };
+  }
+
+  if (mode === 'reset') {
+    const email = r.query.get('e') || pending.email || '';
+    const known = !!(pending.code && pending.email === email);   // הגיעו ממסך הכניסה עם הסיסמה הזמנית
+    const sent = r.query.get('sent');
+    return {
+      bare: true, title: 'סיסמה חדשה',
+      main: `<div class="auth">${side}<div class="form"><form data-form novalidate style="width:min(380px,100%)">
+        <h2>קביעת סיסמה חדשה</h2>
+        ${known ? '<p>נכנסתם עם סיסמה זמנית. כדי להמשיך צריך לקבוע עכשיו סיסמה חדשה.</p>'
+          : `<p>${sent ? 'אם הכתובת רשומה באתר, נשלחה אליה עכשיו סיסמה זמנית. היא תקפה לחצי שעה. לא הגיע מייל? כדאי לבדוק גם בדואר הזבל.' : 'מקלידים את הסיסמה הזמנית שקיבלתם במייל, ואז סיסמה חדשה.'}</p>`}
+        <div class="field"><label for="em">דואר אלקטרוני</label><input id="em" class="input ltr" type="email" autocomplete="username" dir="ltr" required value="${esc(email)}" ${known ? 'readonly' : ''}></div>
+        ${known ? '' : '<div class="field"><label for="tmp">סיסמה זמנית מהמייל</label><input id="tmp" class="input ltr" dir="ltr" autocomplete="one-time-code" spellcheck="false" required></div>'}
+        <div class="field"><label for="p1">סיסמה חדשה</label><input id="p1" class="input" type="password" autocomplete="new-password" minlength="10" required></div>
+        <div class="field"><label for="p2">שוב, לאימות</label><input id="p2" class="input" type="password" autocomplete="new-password" required></div>
+        <div class="xs muted">הסיסמה צריכה לכלול:</div>${rulesHtml()}
+        <div class="alert bad hidden" data-err></div>
+        <button class="btn">שמירה וכניסה</button>
+        ${known ? '' : '<a href="#/forgot" class="small">לשלוח סיסמה זמנית חדשה</a>'}</form></div></div>`,
+      mount(root) {
+        root.querySelector(known ? '#p1' : (email ? '#tmp' : '#em')).focus();
+        root.querySelector('#p1').addEventListener('input', e => paintRules(root, e.target.value));
+        root.querySelector('[data-form]').addEventListener('submit', async e => {
+          e.preventDefault();
+          const em = root.querySelector('#em').value.trim(), code = known ? pending.code : root.querySelector('#tmp').value.trim();
+          const p1 = root.querySelector('#p1').value, p2 = root.querySelector('#p2').value, err = root.querySelector('[data-err]');
+          err.classList.add('hidden');
+          const miss = RULES.filter(([, , ok]) => !ok(p1)).map(([, t]) => t);
+          if (!code) { err.textContent = 'חסרה הסיסמה הזמנית מהמייל.'; return err.classList.remove('hidden'); }
+          if (miss.length) { paintRules(root, p1); err.textContent = 'חסר בסיסמה: ' + miss.join(', ') + '.'; return err.classList.remove('hidden'); }
+          if (p1 !== p2) { err.textContent = 'שתי הסיסמאות לא זהות.'; return err.classList.remove('hidden'); }
+          if (p1 === code) { err.textContent = 'הסיסמה החדשה צריכה להיות שונה מהזמנית.'; return err.classList.remove('hidden'); }
+          const btn = e.target.querySelector('button'); btn.disabled = true;
+          try {
+            await ctx.api.resetComplete(em, code, p1);
+            pending = { email: '', code: '' };
+            toast('הסיסמה החדשה נשמרה');
+            if (await ctx.api.mfaNeeded?.()) return ctx.go('login?mfa=1');
+            if (await ctx.reloadSession()) ctx.go(''); else ctx.go('login');
+          } catch (ex) { err.textContent = RESET_ERR[ex.code] || msg(ex); err.classList.remove('hidden'); btn.disabled = false; }
+        });
+      },
+    };
   }
 
   if (mode === 'welcome') {
@@ -153,6 +224,12 @@ export default async function loginView(ctx, r) {
           const ok = await ctx.reloadSession();
           if (ok) ctx.go(''); else btn.disabled = false;
         } catch (ex) {
+          const em = root.querySelector('#em').value.trim(), pw = root.querySelector('#pw').value;
+          // אולי זו סיסמה זמנית מהמייל: אז ממשיכים ישר לקביעת סיסמה חדשה
+          if ((ex.code === 'invalid_credentials' || /Invalid login/.test(ex.message || '')) && looksTemp(pw) && await ctx.api.resetVerify?.(em, pw)) {
+            pending = { email: em.toLowerCase(), code: pw };
+            return ctx.go('reset?e=' + encodeURIComponent(em.toLowerCase()));
+          }
           const el = root.querySelector('[data-err]'); el.textContent = msg(ex); el.classList.remove('hidden'); btn.disabled = false;
         }
       });

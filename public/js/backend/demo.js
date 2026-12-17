@@ -444,6 +444,13 @@ export class DemoBackend {
     return { answer: top.map((h, i) => `${cut(h.text)} [${i + 1}]`).join('\n\n'), sources: top.map(h => h.src), remaining: null, demo: true };
   }
   async verifyLink() {}
+  // איפוס סיסמה בהדגמה: הסיסמה הזמנית היא תמיד Temp2345abcd
+  async resetRequest() { return { ok: true }; }
+  async resetVerify(email, code) { return code === 'Temp2345abcd'; }
+  async resetComplete(email, code, password) {
+    if (code !== 'Temp2345abcd') throw Object.assign(new Error('invalid_code'), { code: 'invalid_code' });
+    await this.signIn(email, password);
+  }
   async lecturers() { return [{ id: 'demo-user', full_name: this.s.user?.full_name, email: this.s.user?.email, role: this.role, activated_at: new Date().toISOString() }, { id: 'demo-lec2', full_name: 'ד"ר מרצה לדוגמה', email: 'lecturer2@example.com', role: 'lecturer', activated_at: null }]; }
   async cohortLecturers() { return [{ cohort_id: 'demo', lecturer_id: 'demo-user' }]; }
   async assignLecturer() {}

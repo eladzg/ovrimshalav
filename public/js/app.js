@@ -62,11 +62,12 @@ const VIEWS = {
   'set-password': () => import('./views/login.js'),
   welcome: () => import('./views/login.js'),
   forgot: () => import('./views/login.js'),
+  reset: () => import('./views/login.js'),
   accessibility: () => import('./views/accessibility.js'),
   policies: () => import('./views/policies.js'),
   'my-data': () => import('./views/mydata.js'),
 };
-const PUBLIC = new Set(['login', 'set-password', 'forgot', 'welcome', 'accessibility', 'policies']);
+const PUBLIC = new Set(['login', 'set-password', 'forgot', 'reset', 'welcome', 'accessibility', 'policies']);
 
 function parse() {
   const h = location.hash.replace(/^#\/?/, '');

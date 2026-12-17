@@ -127,6 +127,25 @@ export class SupabaseBackend {
     }
     return data;
   }
+  // איפוס סיסמה עצמי (פונקציית השרת password-reset, בלי התחברות)
+  async _reset(action, payload) {
+    const { data, error } = await this.sb.functions.invoke('password-reset', { body: { action, ...payload } });
+    if (error) {
+      let detail = null;
+      try { detail = await error.context?.json?.(); } catch { /* ignore */ }
+      const st = error.context?.status;
+      const code = detail?.error || (st === 404 ? 'not_configured' : st ? 'http_' + st : 'network');
+      throw Object.assign(new Error(code), { code, detail });
+    }
+    return data;
+  }
+  resetRequest(email) { return this._reset('request', { email: email.trim().toLowerCase() }); }
+  async resetVerify(email, code) { try { return !!(await this._reset('verify', { email: email.trim().toLowerCase(), code })).ok; } catch { return false; } }
+  async resetComplete(email, code, password) {
+    await this._reset('complete', { email: email.trim().toLowerCase(), code, password });
+    await this.signIn(email, password);
+    await this._rpc('mark_activated').catch(() => {});
+  }
   ackPrivacy() { return this._rpc('ack_privacy'); }
   async mfaStatus() {
     const { data } = await this.sb.auth.mfa.listFactors();

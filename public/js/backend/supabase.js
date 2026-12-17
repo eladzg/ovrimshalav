@@ -112,8 +112,8 @@ export class SupabaseBackend {
   // ---------- תזכורות במייל ----------
   async getNotifyPrefs() { return (await this._sel(this.sb.from('notify_prefs').select('email_on, hour').eq('user_id', this.uid)))[0] || { email_on: true, hour: 19 }; }
   setNotifyPrefs(on, hour) { return this._rpc('set_notify_prefs', { p_on: on, p_hour: hour }); }
-  async getCohortNotify(cid) { return (await this._sel(this.sb.from('cohort_notify').select('*').eq('cohort_id', cid)))[0] || { mode: 'off', start_num: 2, lecturer_digest: true }; }
-  setCohortNotify(cid, mode, start, digest) { return this._rpc('set_cohort_notify', { p_cohort: cid, p_mode: mode, p_start: start, p_digest: digest }); }
+  async getCohortNotify(cid) { return (await this._sel(this.sb.from('cohort_notify').select('*').eq('cohort_id', cid)))[0] || { mode: 'off', start_num: 2, lecturer_digest: true, live_mode: null }; }
+  setCohortNotify(cid, mode, start, digest, live = null) { return this._rpc('set_cohort_notify', { p_cohort: cid, p_mode: mode, p_start: start, p_digest: digest, p_live: live || '' }); }
   getEmailLog(cid) { return this._sel(this.sb.from('email_log').select('id, user_id, kind, num, day, topics, subject, status, detail, created_at').eq('cohort_id', cid).order('created_at', { ascending: false }).limit(80)); }
   async getEmailHtml(id) { return (await this._sel(this.sb.from('email_log').select('html').eq('id', id)))[0]?.html || ''; }
   async reminders(action, cid, payload = {}) {

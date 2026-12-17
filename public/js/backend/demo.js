@@ -354,7 +354,7 @@ export class DemoBackend {
   async getNotifyPrefs() { return this.s.notify || { email_on: true, hour: 19 }; }
   async setNotifyPrefs(on, hour) { this.s.notify = { email_on: on, hour }; this._save(); return this.s.notify; }
   async getCohortNotify() { return this.s.cohortNotify || { mode: 'off', start_num: 2, lecturer_digest: true }; }
-  async setCohortNotify(cid, mode, start, digest) { this.s.cohortNotify = { mode, start_num: start, lecturer_digest: digest }; this._save(); return this.s.cohortNotify; }
+  async setCohortNotify(cid, mode, start, digest, live = null) { this.s.cohortNotify = { mode, start_num: start, lecturer_digest: digest, live_mode: live || null }; this._save(); return this.s.cohortNotify; }
   async getEmailLog() { return []; }
   async getEmailHtml() { return ''; }
   async reminders() { throw Object.assign(new Error('demo'), { code: 'demo' }); }

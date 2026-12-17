@@ -38,6 +38,8 @@ export async function adminReminders(ctx, cid) {
       <form class="stack" data-cfg style="gap:12px">
         <fieldset style="border:0;padding:0;margin:0" class="stack"><legend class="small" style="font-weight:600;margin-bottom:6px">מצב</legend>
           ${Object.entries(MODE).map(([k, l]) => `<label class="row small" style="gap:8px"><input type="radio" name="mode" value="${k}" ${cfg.mode === k ? 'checked' : ''}> ${l}</label>`).join('')}</fieldset>
+        <label class="row small" style="gap:10px">תזכורת שעה לפני המפגש <select class="input" style="width:auto" name="live">
+          ${[['', 'כמו שאר התזכורות'], ['off', 'כבויה'], ['dry', 'ניסיון'], ['live', 'שליחה אמיתית']].map(([v, l]) => `<option value="${v}" ${(cfg.live_mode || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="row small" style="gap:10px">להתחיל לקראת מפגש <select class="input" style="width:auto;max-width:420px" name="start">${sessions.map(s => `<option value="${s.num}" ${s.num === cfg.start_num ? 'selected' : ''}>${s.num}. ${esc(s.title.slice(0, 50))}</option>`).join('')}</select></label>
         <label class="row small" style="gap:8px"><input type="checkbox" name="digest" ${cfg.lecturer_digest ? 'checked' : ''}> סיכום למרצים יומיים לפני כל מפגש (מי מפגר, ואילו שאלות המחזור פספס)</label>
         <div class="row"><button class="btn">שמירה</button></div>
@@ -66,8 +68,10 @@ export async function adminReminders(ctx, cid) {
       f.addEventListener('submit', async e => {
         e.preventDefault();
         const d = new FormData(f), mode = d.get('mode');
-        if (mode === 'live' && cfg.mode !== 'live' && !(await confirmBox('להפעיל שליחה אמיתית של מיילים למתמחים במחזור הזה?', { ok: 'הפעלה' }))) return;
-        try { await api.setCohortNotify(cid, mode, Number(d.get('start')), d.get('digest') === 'on'); toast('נשמר'); }
+        const live = d.get('live') || '';
+        const turnsOn = (mode === 'live' && cfg.mode !== 'live') || (live === 'live' && (cfg.live_mode || cfg.mode) !== 'live');
+        if (turnsOn && !(await confirmBox('להפעיל שליחה אמיתית של מיילים במחזור הזה?', { ok: 'הפעלה' }))) return;
+        try { await api.setCohortNotify(cid, mode, Number(d.get('start')), d.get('digest') === 'on', live); Object.assign(cfg, { mode, live_mode: live || null }); toast('נשמר'); }
         catch (err) { toast('לא נשמר: ' + (err.code || err.message)); }
       });
       root.querySelectorAll('[data-log]').forEach(b => b.onclick = async () => showMail(b.dataset.subj, await api.getEmailHtml(Number(b.dataset.log))));

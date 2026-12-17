@@ -372,6 +372,8 @@ export class DemoBackend {
   }
   async liveJoin() { throw Object.assign(new Error('demo'), { code: 'demo' }); }
   async liveRecordings() { return []; }
+  async liveUsage() { return { monthly_cap: 9000, alert_pct: 80, max_participants: 40, grace_min: 30, usage_month: new Date().toISOString().slice(0, 7), usage_minutes: 2700, usage_checked_at: new Date().toISOString(), ...(this.s.liveLimits || {}) }; }
+  async setLiveLimits(v) { this.s.liveLimits = { ...(this.s.liveLimits || {}), ...v }; this._save(); }
   async liveDeleteRecording() {}
   async recordingUrl(rec) { if (rec.url) return rec.url; const u = this._blobs?.[rec.id]; if (!u) throw new Error('בהדגמה הקובץ נשמר רק עד רענון הדף'); return u; }
   async deleteRecording(rec) { this.s.recordings = (this.s.recordings || []).filter(r => r.id !== rec.id); this._save(); }

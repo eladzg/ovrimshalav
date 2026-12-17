@@ -392,6 +392,8 @@ export class SupabaseBackend {
     return data;
   }
   liveJoin(num) { return this.live('join', { num }); }
+  liveUsage() { return this.live('usage'); }
+  async setLiveLimits(v) { return this._sel(this.sb.from('live_limits').update({ ...v, updated_at: new Date().toISOString() }).eq('id', true)); }
   async liveRecordings(num) { return (await this.live('recordings', { num })).recordings || []; }
   liveDeleteRecording(num, id) { return this.live('delete_recording', { num, id }); }
   async manage(action, payload = {}) {

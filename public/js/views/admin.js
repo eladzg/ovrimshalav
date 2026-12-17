@@ -334,10 +334,33 @@ async function content(ctx) {
 }
 
 // ---------- מחזורים ומרצים (מנהל) ----------
+// שיעור מקוון: שימוש החודש מול התקרה. ל-Daily אין תקרת חיוב, אז האתר אוכף תקרה משלו.
+function liveCard(u) {
+  if (!u) return '';
+  const pct = u.monthly_cap ? Math.min(100, Math.round(u.usage_minutes * 100 / u.monthly_cap)) : 0;
+  const n = v => Number(v || 0).toLocaleString('he-IL');
+  const cost = Math.max(0, u.usage_minutes - 10000) * 0.004;
+  const tone = !u.monthly_cap ? 'var(--accent)' : pct >= 100 ? 'var(--bad, #B42318)' : pct >= u.alert_pct ? '#B54708' : 'var(--accent)';
+  return `<section class="card stack" aria-labelledby="lv-h" data-livecard>
+      <h2 id="lv-h">שיעור מקוון: שימוש ותקרה</h2>
+      <p class="small muted" style="margin:0">החיוב ב-Daily הוא לפי דקות משתתף: אנשים כפול זמן. מפגש של 15 איש במשך שעה וחצי הוא כ-1,350 דקות. 10,000 הדקות הראשונות בכל חודש חינם, ואחריהן כ-0.004 דולר לדקה. ל-Daily אין תקרת חיוב, ולכן האתר עוצר כאן לבד.</p>
+      <div><div class="row between small"><strong>${n(u.usage_minutes)} דקות החודש</strong><span class="muted">${u.monthly_cap ? `תקרה ${n(u.monthly_cap)} · ${pct}%` : 'בלי תקרה'}</span></div>
+        <div style="height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:6px" role="img" aria-label="${pct}% מהתקרה"><div style="height:100%;width:${u.monthly_cap ? pct : 0}%;background:${tone}"></div></div>
+        <div class="xs muted" style="margin-top:6px">עלות משוערת החודש: <bdi dir="ltr">$${cost.toFixed(2)}</bdi>${u.usage_checked_at ? ` · עודכן ${new Date(u.usage_checked_at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}` : ''}</div></div>
+      <form class="grid" data-livelim style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end">
+        <div class="field"><label for="lv-cap">תקרה בדקות לחודש</label><input id="lv-cap" name="monthly_cap" class="input" type="number" min="0" step="500" value="${u.monthly_cap}"><span class="xs muted">0 = בלי תקרה</span></div>
+        <div class="field"><label for="lv-al">התראה במייל באחוז</label><input id="lv-al" name="alert_pct" class="input" type="number" min="10" max="99" value="${u.alert_pct}"></div>
+        <div class="field"><label for="lv-mx">משתתפים בחדר, לכל היותר</label><input id="lv-mx" name="max_participants" class="input" type="number" min="2" max="200" value="${u.max_participants}"></div>
+        <div class="field"><label for="lv-gr">סגירת החדר אחרי המפגש (דקות)</label><input id="lv-gr" name="grace_min" class="input" type="number" min="0" max="240" step="5" value="${u.grace_min}"></div>
+        <button class="btn secondary">שמירה</button></form>
+      <p class="xs muted" style="margin:0">בהגעה לתקרה לא נפתחות שיחות חדשות עד סוף החודש. שיחה שכבר רצה ממשיכה, ואפשר לחזור אליה אחרי ניתוק. ההתראה נשלחת למנהלים פעם אחת באחוז שנקבע ופעם אחת בתקרה.</p>
+    </section>`;
+}
+
 async function org(ctx, cid, cohorts) {
-  const [lects, links] = await Promise.all([ctx.api.lecturers(), ctx.api.cohortLecturers()]);
+  const [lects, links, lu] = await Promise.all([ctx.api.lecturers(), ctx.api.cohortLecturers(), ctx.cfg?.live === 'daily' ? ctx.api.liveUsage().catch(() => null) : null]);
   return {
-    html: `<section class="card stack"><h2>מחזורים</h2>
+    html: `${liveCard(lu)}<section class="card stack"><h2>מחזורים</h2>
         <form class="row" data-cohort-new><input class="input" name="name" placeholder="לדוגמה: מחזור 2027" required style="max-width:280px" aria-label="שם המחזור"><button class="btn">יצירת מחזור</button></form>
         <div class="table-wrap"><table class="data"><thead><tr><th>מחזור</th>${lects.map(l => `<th>${esc(l.full_name || l.email)}</th>`).join('')}</tr></thead><tbody>
         ${cohorts.map(c => `<tr><td><strong>${esc(c.name)}</strong></td>${lects.map(l => `<td><input type="checkbox" aria-label="${esc(l.full_name)} במחזור ${esc(c.name)}" data-cl="${c.id}" data-l="${l.id}" ${links.some(x => x.cohort_id === c.id && x.lecturer_id === l.id) ? 'checked' : ''}></td>`).join('')}</tr>`).join('')}
@@ -354,6 +377,11 @@ async function org(ctx, cid, cohorts) {
             ${l.id !== ctx.api.uid ? `<button class="btn sm secondary" data-llink="${l.id}">${l.activated_at ? 'קישור לסיסמה חדשה' : 'שליחת הזמנה מחדש'}</button>` : ''}</span></div>`).join('')}</div>
       </section>`,
     mount(root) {
+      root.querySelector('[data-livelim]')?.addEventListener('submit', async e => {
+        e.preventDefault();
+        const v = Object.fromEntries([...new FormData(e.target)].map(([k, x]) => [k, Math.round(Number(x))]));
+        try { await ctx.api.setLiveLimits(v); toast('ההגדרות נשמרו'); ctx.refresh(); } catch (err) { toast('לא נשמר: ' + err.message); }
+      });
       root.querySelector('[data-cohort-new]').addEventListener('submit', async e => {
         e.preventDefault(); await ctx.api.createCohort(new FormData(e.target).get('name')); toast('המחזור נוצר'); ctx.refresh();
       });

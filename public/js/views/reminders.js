@@ -1,7 +1,7 @@
 // ניהול התזכורות במייל למחזור: מצב (כבוי / ניסיון / שליחה), תצוגה מקדימה לכל תאריך, ויומן של מה שיצא.
 import { esc, bidi, toast, modal, confirmBox } from '../ui.js';
 
-const KIND = { open: 'פתיחת הפרק', review: 'חבילת חזרה', pace: 'קצב קריאה', questions: 'שאלות לפני המפגש' };
+const KIND = { live: 'לפני המפגש', open: 'פתיחת הפרק', review: 'חבילת חזרה', pace: 'קצב קריאה', questions: 'שאלות לפני המפגש' };
 const MODE = { off: 'כבוי', dry: 'ניסיון: רק רושמים מה היה נשלח', live: 'שליחה אמיתית' };
 const STATUS = { dry: ['gray', 'ניסיון'], sent: ['ok', 'נשלח'], failed: ['bad', 'נכשל'] };
 const ERR = {
@@ -34,7 +34,7 @@ export async function adminReminders(ctx, cid) {
   const html = `
     <section class="card stack" aria-labelledby="rm-h">
       <h2 id="rm-h">תזכורות במייל למתמחים</h2>
-      <p class="small" style="margin:0">לכל מתמחה עד שלוש תזכורות בשבוע, לפי מה שהוא עשה בפועל: כשפרק ההכנה נפתח (היום שאחרי המפגש), באמצע השבוע רק למי שמפגר אחרי קצב הקריאה, יומיים לפני המפגש למי שלא סיים את השאלות, וחבילת חזרה קצרה לפי הנושאים החלשים שלו (אחרי 20 תשובות לפחות). לא בשבת ובחגים; ביום שישי עד 12:00. כל מתמחה יכול לשנות את השעה או להפסיק בהגדרות או בקישור בכל מייל.</p>
+      <p class="small" style="margin:0">לכל מתמחה עד שלוש תזכורות בשבוע, לפי מה שהוא עשה בפועל: כשפרק ההכנה נפתח (היום שאחרי המפגש), באמצע השבוע רק למי שמפגר אחרי קצב הקריאה, יומיים לפני המפגש למי שלא סיים את השאלות, שעה לפני המפגש עצמו עם קישור לחדר השיעור, וחבילת חזרה קצרה לפי הנושאים החלשים שלו (אחרי 20 תשובות לפחות). לא בשבת ובחגים; ביום שישי עד 12:00. כל מתמחה יכול לשנות את השעה או להפסיק בהגדרות או בקישור בכל מייל.</p>
       <form class="stack" data-cfg style="gap:12px">
         <fieldset style="border:0;padding:0;margin:0" class="stack"><legend class="small" style="font-weight:600;margin-bottom:6px">מצב</legend>
           ${Object.entries(MODE).map(([k, l]) => `<label class="row small" style="gap:8px"><input type="radio" name="mode" value="${k}" ${cfg.mode === k ? 'checked' : ''}> ${l}</label>`).join('')}</fieldset>
@@ -52,7 +52,7 @@ export async function adminReminders(ctx, cid) {
     <section class="card stack" aria-labelledby="lg-h">
       <h2 id="lg-h">יומן</h2>
       ${log.length ? `<div class="table-wrap"><table class="data wide"><thead><tr><th>תאריך</th><th>למי</th><th>נושא</th><th>מצב</th><th></th></tr></thead><tbody>
-        ${log.map(x => `<tr><td class="small nowrap">${dm(x.day)}</td><td class="small">${esc(names[x.user_id] || (x.kind === 'digest' ? 'מרצה' : ''))}${x.kind === 'digest' ? ' <span class="chip gray">סיכום</span>' : x.kind === 'test' ? ' <span class="chip gray">ניסיון</span>' : ''}</td>
+        ${log.map(x => `<tr><td class="small nowrap">${dm(x.day)}</td><td class="small">${esc(names[x.user_id] || (x.kind === 'digest' ? 'מרצה' : ''))}${x.kind === 'digest' ? ' <span class="chip gray">סיכום</span>' : x.kind === 'test' ? ' <span class="chip gray">ניסיון</span>' : x.kind === 'live' ? ' <span class="chip gray">לפני המפגש</span>' : ''}</td>
           <td class="small">${esc(x.subject)}${x.topics?.length ? `<div class="xs muted">${x.topics.map(t => KIND[t] || t).join(' · ')}</div>` : ''}</td>
           <td><span class="chip ${STATUS[x.status]?.[0] || 'gray'}" ${x.detail ? `title="${esc(x.detail)}"` : ''}>${STATUS[x.status]?.[1] || esc(x.status)}</span></td>
           <td><button class="btn ghost sm" data-log="${x.id}" data-subj="${esc(x.subject)}">הצגה</button></td></tr>`).join('')}
@@ -89,9 +89,12 @@ export async function adminReminders(ctx, cid) {
               : `<p class="small muted" style="margin:0">אין מיילים למתמחים בתאריך הזה${r.why ? `: ${esc(r.why)}` : ''}.</p>`}
             ${r.digest ? `<div class="row between" style="border-top:1px solid var(--line);padding-top:10px;flex-wrap:wrap;gap:8px"><span class="small"><strong>סיכום למרצים:</strong> ${esc(r.digest.subject)}<div class="xs muted">${r.digest.due ? 'יוצא למרצים בתאריך הזה.' : 'יוצא יומיים לפני כל מפגש. כאן רואים איך הוא ייראה לפי הנתונים של היום.'}</div></span>
               <span class="row" style="gap:6px"><button class="btn ghost sm" data-show-digest>הצגה</button><button class="btn ghost sm" data-test="digest">שליחת הסיכום אליי לניסיון</button></span></div>` : ''}
+            ${r.live ? `<div class="row between" style="border-top:1px solid var(--line);padding-top:10px;flex-wrap:wrap;gap:8px"><span class="small"><strong>תזכורת לפני המפגש:</strong> ${esc(r.live.subject)}<div class="xs muted">יוצאת בסביבות ${esc(r.live.at)} ל-${r.live.count} מתמחים ומרצים, עם קישור לחדר השיעור.</div></span>
+              <span class="row" style="gap:6px"><button class="btn ghost sm" data-show-live>הצגה</button><button class="btn ghost sm" data-test="live">שליחה אליי לניסיון</button></span></div>` : ''}
             ${r.off?.length ? `<p class="xs muted" style="margin:0">ביקשו לא לקבל תזכורות: ${r.off.map(esc).join(', ')}.</p>` : ''}`;
           out.querySelectorAll('[data-show]').forEach(x => x.onclick = () => { const m = r.mails[+x.dataset.show]; showMail(m.subject, m.html); });
           out.querySelector('[data-show-digest]')?.addEventListener('click', () => showMail(r.digest.subject, r.digest.html));
+          out.querySelector('[data-show-live]')?.addEventListener('click', () => showMail(r.live.subject, r.live.html));
           out.querySelectorAll('[data-test]').forEach(x => x.onclick = async () => {
             x.disabled = true;
             try { const t = await api.reminders('test', cid, { day, user_id: x.dataset.test }); toast(`נשלח אל ${t.to}`); }

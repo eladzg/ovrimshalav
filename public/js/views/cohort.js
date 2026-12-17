@@ -1,5 +1,5 @@
 // ניהול המחזור: מועד קבוע למפגשים, בדיקת חגים, ולוח שהמתמחים מוסיפים ליומן.
-import { esc, bidi, icon, toast, copyText } from '../ui.js';
+import { esc, bidi, icon, toast, copyText, confirmBox } from '../ui.js';
 import { DAYS, plan, altDays, short, dayName, alignTo, feedUrl, addDays, holidayOn, timeRange as fmtRange } from '../schedule.js';
 
 export async function adminCohort(ctx, cid, cohorts) {
@@ -28,7 +28,8 @@ export async function adminCohort(ctx, cid, cohorts) {
     return `<span class="row nowrap" style="gap:4px" role="group" aria-label="תזכורת במייל לפני מפגש ${n}">
       <select class="input sm" data-rh="${n}" aria-label="שעות">${Array.from({ length: 13 }, (_, i) => `<option value="${i}" ${i === h ? 'selected' : ''}>${i} ש'</option>`).join('')}</select>
       <select class="input sm" data-rm="${n}" aria-label="דקות">${[0, 15, 30, 45].map(i => `<option value="${i}" ${i === m ? 'selected' : ''}>${i} ד'</option>`).join('')}</select>
-      ${v ? '' : '<span class="xs muted">בלי</span>'}</span>`;
+      ${v ? '' : '<span class="xs muted">בלי</span>'}
+      ${hasSaved && saved[n] ? `<button type="button" class="btn ghost sm" data-sendnow="${n}">שליחה עכשיו</button>` : ''}</span>`;
   };
   const name = cohorts.find(c => c.id === cid)?.name || cohort?.name || '';
 
@@ -145,6 +146,18 @@ export async function adminCohort(ctx, cid, cohorts) {
           </tbody></table></div>
           <div class="row" style="gap:12px"><button class="btn" data-save>שמירת הלוח</button>
             <span class="xs muted">אחרי השמירה הלוח מתעדכן אצל המתמחים מיד, וביומנים של מי שנרשם למנוי בדרך כלל תוך כמה שעות.</span></div>`;
+        planBox.querySelectorAll('[data-sendnow]').forEach(btn => btn.onclick = async () => {
+          const n = Number(btn.dataset.sendnow);
+          if (!(await confirmBox(`לשלוח עכשיו לכל המתמחים והמרצים של המחזור מייל עם קישור לחדר השיעור של מפגש ${n}?`, { ok: 'שליחה' }))) return;
+          btn.disabled = true;
+          try {
+            const r = await api.reminders('send_live', cid, { num: n });
+            toast(`נשלח ל-${r.sent}` + (r.already ? `, ${r.already} כבר קיבלו היום` : '') + (r.failed ? `, ${r.failed} נכשלו` : ''), 6000);
+          } catch (err) {
+            toast({ demo: 'במצב הדגמה לא נשלחים מיילים.', past_session: 'המפגש כבר התקיים.', no_session: 'המפגש עוד לא נשמר בלוח.' }[err.code] || 'לא נשלח: ' + (err.message || err.code), 6000);
+          }
+          btn.disabled = false;
+        });
         planBox.querySelectorAll('[data-rh], [data-rm]').forEach(sel => sel.onchange = () => {
           const n = Number(sel.dataset.rh || sel.dataset.rm);
           remind[n] = Number(planBox.querySelector(`[data-rh="${n}"]`).value) * 60 + Number(planBox.querySelector(`[data-rm="${n}"]`).value);

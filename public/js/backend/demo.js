@@ -375,6 +375,15 @@ export class DemoBackend {
   async liveDeleteRecording() {}
   async recordingUrl(rec) { if (rec.url) return rec.url; const u = this._blobs?.[rec.id]; if (!u) throw new Error('בהדגמה הקובץ נשמר רק עד רענון הדף'); return u; }
   async deleteRecording(rec) { this.s.recordings = (this.s.recordings || []).filter(r => r.id !== rec.id); this._save(); }
+  // קבצים משותפים בהדגמה: הקובץ עצמו נשמר רק עד רענון הדף
+  async getFiles() { return { cid: 'demo', url: this.s.filesUrl || null, files: (this.s.files || []).map(f => ({ ...f, mine: true, by: this.s.user?.full_name || '' })) }; }
+  async setFilesUrl(url) { this.s.filesUrl = url || null; this._save(); return this.s.filesUrl; }
+  async uploadFile(file, num, onProgress = () => {}) {
+    const id = 'f' + Date.now(); (this._fblobs ??= {})[id] = URL.createObjectURL(file); onProgress(1);
+    (this.s.files ??= []).unshift({ id, num: num || null, name: file.name, size_bytes: file.size, mime: file.type, created_at: new Date().toISOString() }); this._save();
+  }
+  async fileUrl(f) { const u = this._fblobs?.[f.id]; if (!u) throw new Error('בהדגמה הקובץ נשמר רק עד רענון הדף'); return u; }
+  async deleteFile(f) { this.s.files = (this.s.files || []).filter(x => x.id !== f.id); this._save(); }
   async getCohortSchedule() { return this.s.schedule || {}; }
   async saveCohortSchedule(cid, st, rows) {
     this.s.cohortMeet = { meet_weekday: st.weekday, meet_start: st.start, meet_end: st.end, meet_location: st.location };

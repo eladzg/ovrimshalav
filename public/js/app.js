@@ -51,6 +51,7 @@ const VIEWS = {
   bank: () => import('./views/bank.js'),
   exams: () => import('./views/exams.js'),
   glossary: () => import('./views/glossary.js'),
+  files: () => import('./views/files.js'),
   admin: () => import('./views/admin.js'),
   settings: () => import('./views/settings.js'),
   me: () => import('./views/usage.js'),
@@ -83,6 +84,7 @@ const NAV = [
   ['exams', 'exam', 'מבחני הדמיה'],
   ['ask', 'ask', 'שאלו את החומר'],
   ['glossary', 'glossary', 'מילון מונחים'],
+  ['files', 'folder', 'קבצים'],
 ];
 
 function navHtml(active, due) {

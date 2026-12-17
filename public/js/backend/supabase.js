@@ -245,6 +245,45 @@ export class SupabaseBackend {
     if (rec.path) await this.sb.storage.from('recordings').remove([rec.path]);
     return this._sel(this.sb.from('session_recordings').delete().eq('id', rec.id));
   }
+  // ---------- קבצים משותפים של המחזור ----------
+  async getFiles() {
+    const cid = await this.recordingCohort(); if (!cid) return { cid: null, files: [], url: null };
+    const [files, url] = await Promise.all([
+      this._sel(this.sb.from('cohort_files').select('id, num, name, size_bytes, mime, created_by, created_at, path').eq('cohort_id', cid).order('created_at', { ascending: false })),
+      this._rpc('cohort_files_url', { p_cohort: cid }).catch(() => null)]);
+    const ids = [...new Set(files.map(f => f.created_by))];
+    const ppl = ids.length ? await this._sel(this.sb.from('profiles').select('id, full_name').in('id', ids)).catch(() => []) : [];
+    const by = Object.fromEntries(ppl.map(p => [p.id, p.full_name]));
+    return { cid, url, files: files.map(f => ({ ...f, by: by[f.created_by] || '', mine: f.created_by === this.uid })) };
+  }
+  async setFilesUrl(url) { return this._rpc('set_cohort_files_url', { p_cohort: await this.recordingCohort(), p_url: url }); }
+  async uploadFile(file, num, onProgress = () => {}) {
+    const cid = await this.recordingCohort();
+    const ext = (file.name.split('.').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6);
+    const path = `${cid}/files/${crypto.randomUUID()}${ext ? '.' + ext : ''}`;
+    const token = (await this.sb.auth.getSession()).data.session?.access_token;
+    await new Promise((resolve, reject) => {
+      const x = new XMLHttpRequest();
+      x.open('POST', `${this.url}/storage/v1/object/cohort-files/${path}`);
+      x.setRequestHeader('Authorization', `Bearer ${token}`); x.setRequestHeader('apikey', this.key);
+      x.setRequestHeader('Content-Type', file.type || 'application/octet-stream'); x.setRequestHeader('x-upsert', 'false');
+      x.upload.onprogress = e => e.lengthComputable && onProgress(e.loaded / e.total);
+      x.onload = () => (x.status < 300 ? resolve() : reject(new Error(x.status === 413 || /size/i.test(x.responseText) ? 'too_large' : 'upload_' + x.status)));
+      x.onerror = () => reject(new Error('network'));
+      x.send(file);
+    });
+    try { await this._sel(this.sb.from('cohort_files').insert({ cohort_id: cid, num: num || null, name: file.name.slice(0, 200), path, size_bytes: file.size, mime: file.type || '' })); }
+    catch (e) { await this.sb.storage.from('cohort-files').remove([path]).catch(() => {}); throw e; }
+  }
+  async fileUrl(f) {
+    const { data, error } = await this.sb.storage.from('cohort-files').createSignedUrl(f.path, 3600, { download: f.name });
+    if (error) throw normalize(error);
+    return data.signedUrl;
+  }
+  async deleteFile(f) {
+    await this.sb.storage.from('cohort-files').remove([f.path]).catch(() => {});
+    return this._sel(this.sb.from('cohort_files').delete().eq('id', f.id));
+  }
   saveCohortSchedule(cid, settings, rows) { return this._rpc('save_cohort_schedule', { p_cohort: cid, p_settings: settings, p_rows: rows }); }
   async getSessionContent(num) {
     const row = await this._sel(this.sb.from('session_content').select('learn, discussion').eq('num', num).maybeSingle());

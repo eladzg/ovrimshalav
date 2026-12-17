@@ -35,11 +35,11 @@ export async function adminReminders(ctx, cid) {
   const html = `
     <section class="card stack" aria-labelledby="rm-h">
       <h2 id="rm-h">תזכורות במייל למתמחים</h2>
-      <p class="small" style="margin:0">לכל מתמחה עד שלוש תזכורות בשבוע, לפי מה שהוא עשה בפועל: כשפרק ההכנה נפתח (היום שאחרי המפגש), באמצע השבוע רק למי שמפגר אחרי קצב הקריאה, יומיים לפני המפגש למי שלא סיים את השאלות, חצי שעה לפני המפגש עצמו עם קישור לחדר השיעור, וחבילת חזרה קצרה לפי הנושאים החלשים שלו (אחרי 20 תשובות לפחות). לא בשבת ובחגים; ביום שישי עד 12:00. כל מתמחה יכול לשנות את השעה או להפסיק בהגדרות או בקישור בכל מייל.</p>
+      <p class="small" style="margin:0">לכל מתמחה עד שלוש תזכורות בשבוע, לפי מה שהוא עשה בפועל: כשפרק ההכנה נפתח (היום שאחרי המפגש), באמצע השבוע רק למי שמפגר אחרי קצב הקריאה, יומיים לפני המפגש למי שלא סיים את השאלות, לפני המפגש עצמו עם קישור לחדר השיעור (בזמן שהמרצה קובע לכל מפגש, ברירת מחדל חצי שעה), וחבילת חזרה קצרה לפי הנושאים החלשים שלו (אחרי 20 תשובות לפחות). לא בשבת ובחגים; ביום שישי עד 12:00. כל מתמחה יכול לשנות את השעה או להפסיק בהגדרות או בקישור בכל מייל.</p>
       <form class="stack" data-cfg style="gap:12px">
         <fieldset style="border:0;padding:0;margin:0" class="stack"><legend class="small" style="font-weight:600;margin-bottom:6px">מצב</legend>
           ${Object.entries(MODE).map(([k, l]) => `<label class="row small" style="gap:8px"><input type="radio" name="mode" value="${k}" ${cfg.mode === k ? 'checked' : ''}> ${l}</label>`).join('')}</fieldset>
-        <label class="row small" style="gap:10px">תזכורת חצי שעה לפני המפגש <select class="input" style="width:auto" name="live">
+        <label class="row small" style="gap:10px">תזכורת לפני המפגש <select class="input" style="width:auto" name="live">
           ${[['', 'כמו שאר התזכורות'], ['off', 'כבויה'], ['dry', 'ניסיון'], ['live', 'שליחה אמיתית']].map(([v, l]) => `<option value="${v}" ${(cfg.live_mode || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="row small" style="gap:10px">להתחיל לקראת מפגש <select class="input" style="width:auto;max-width:420px" name="start">${sessions.map(s => `<option value="${s.num}" ${s.num === cfg.start_num ? 'selected' : ''}>${s.num}. ${esc(s.title.slice(0, 50))}</option>`).join('')}</select></label>
         <label class="row small" style="gap:8px"><input type="checkbox" name="digest" ${cfg.lecturer_digest ? 'checked' : ''}> סיכום למרצים יומיים לפני כל מפגש (מי מפגר, ואילו שאלות המחזור פספס)</label>
@@ -110,7 +110,7 @@ export async function adminReminders(ctx, cid) {
               : `<p class="small muted" style="margin:0">אין מיילים למתמחים בתאריך הזה${r.why ? `: ${esc(r.why)}` : ''}.</p>`}
             ${r.digest ? `<div class="row between" style="border-top:1px solid var(--line);padding-top:10px;flex-wrap:wrap;gap:8px"><span class="small"><strong>סיכום למרצים:</strong> ${esc(r.digest.subject)}<div class="xs muted">${r.digest.due ? 'יוצא למרצים בתאריך הזה.' : 'יוצא יומיים לפני כל מפגש. כאן רואים איך הוא ייראה לפי הנתונים של היום.'}</div></span>
               <span class="row" style="gap:6px"><button class="btn ghost sm" data-show-digest>הצגה</button><button class="btn ghost sm" data-test="digest">שליחת הסיכום אליי לניסיון</button></span></div>` : ''}
-            ${r.live ? `<div class="row between" style="border-top:1px solid var(--line);padding-top:10px;flex-wrap:wrap;gap:8px"><span class="small"><strong>תזכורת לפני המפגש:</strong> ${esc(r.live.subject)}<div class="xs muted">יוצאת בסביבות ${esc(r.live.at)} ל-${r.live.count} מתמחים ומרצים, עם קישור לחדר השיעור.</div></span>
+            ${r.live ? `<div class="row between" style="border-top:1px solid var(--line);padding-top:10px;flex-wrap:wrap;gap:8px"><span class="small"><strong>תזכורת לפני המפגש:</strong> ${esc(r.live.subject)}<div class="xs muted">יוצאת ${r.live.dayBefore ? 'ביום שלפני ' : ''}בסביבות ${esc(r.live.at)} ל-${r.live.count} מתמחים ומרצים, עם קישור לחדר השיעור. את הזמן קובעים לכל מפגש בלשונית לוח המפגשים.</div></span>
               <span class="row" style="gap:6px"><button class="btn ghost sm" data-show-live>הצגה</button><button class="btn ghost sm" data-test="live">שליחה אליי לניסיון</button></span></div>` : ''}
             ${r.off?.length ? `<p class="xs muted" style="margin:0">ביקשו לא לקבל תזכורות: ${r.off.map(esc).join(', ')}.</p>` : ''}`;
           out.querySelectorAll('[data-show]').forEach(x => x.onclick = () => { const m = r.mails[+x.dataset.show]; showMail(m.subject, m.html); });

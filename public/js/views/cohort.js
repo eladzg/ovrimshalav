@@ -20,6 +20,16 @@ export async function adminCohort(ctx, cid, cohorts) {
   const today = new Date().toISOString().slice(0, 10);
   let days = Object.fromEntries(Object.entries(saved).map(([n, x]) => [n, x.date]));
   let notes = {};
+  // כמה זמן לפני כל מפגש יוצא מייל התזכורת עם הקישור לחדר (בדקות). ברירת מחדל: חצי שעה. 0: בלי תזכורת
+  const remind = Object.fromEntries(list.map(x => [x.num, saved[x.num]?.remind ?? 30]));
+  const remindCell = (n, past) => {
+    if (past) return '<span class="xs muted">—</span>';
+    const v = remind[n] ?? 30, h = Math.floor(v / 60), m = v % 60;
+    return `<span class="row nowrap" style="gap:4px" role="group" aria-label="תזכורת במייל לפני מפגש ${n}">
+      <select class="input sm" data-rh="${n}" aria-label="שעות">${Array.from({ length: 13 }, (_, i) => `<option value="${i}" ${i === h ? 'selected' : ''}>${i} ש'</option>`).join('')}</select>
+      <select class="input sm" data-rm="${n}" aria-label="דקות">${[0, 15, 30, 45].map(i => `<option value="${i}" ${i === m ? 'selected' : ''}>${i} ד'</option>`).join('')}</select>
+      ${v ? '' : '<span class="xs muted">בלי</span>'}</span>`;
+  };
   const name = cohorts.find(c => c.id === cid)?.name || cohort?.name || '';
 
   const form = `
@@ -34,6 +44,7 @@ export async function adminCohort(ctx, cid, cohorts) {
         <div class="field wide"><label for="cl">מקום או קישור</label><input id="cl" name="location" class="input" value="${esc(st.location)}" placeholder="חדר ישיבות, או קישור לזום או ל-Teams (יוצג למתמחים ככפתור כניסה לשיעור)"></div>
         <div class="field btns"><button class="btn" type="submit">${hasSaved ? 'בנייה מחדש' : 'בניית הלוח'}</button></div>
       </form>
+      <p class="xs muted" style="margin:0">לכל מפגש אפשר לקבוע בטבלה כמה זמן לפניו יוצא למתמחים ולמרצים מייל עם קישור לחדר השיעור (ברירת מחדל: חצי שעה; 0 שעות ו-0 דקות: בלי מייל). השינוי נכנס לתוקף בשמירת הלוח.</p>
       ${hasSaved ? '<p class="xs muted" style="margin:0">שינוי שעה או מקום חל על כל המפגשים אחרי השמירה. "בנייה מחדש" מחשבת מחדש רק מפגשים שעוד לא התקיימו, החל מהתאריך שבשדה "המפגש הבא". שינוי של מפגש בודד עושים ישירות בטבלה.</p>' : ''}
     </section>
     <section class="card stack" data-plan></section>
@@ -111,7 +122,7 @@ export async function adminCohort(ctx, cid, cohorts) {
             outOfOrder ? '<strong style="color:var(--bad)">סדר המפגשים התהפך באחד המקומות</strong>' : '',
             ctx.cfg.examDate && sorted[sorted.length - 1] > ctx.cfg.examDate ? '<strong style="color:var(--bad)">המפגש האחרון אחרי תאריך הבחינה</strong>' : '',
           ].filter(Boolean).join(' · ')}</p>
-          <div class="table-wrap"><table class="data sched wide"><thead><tr><th>מפגש</th><th>תאריך</th><th>הערה</th><th>שינוי</th></tr></thead><tbody>
+          <div class="table-wrap"><table class="data sched wide"><thead><tr><th>מפגש</th><th>תאריך</th><th>הערה</th><th>תזכורת במייל לפני</th><th>שינוי</th></tr></thead><tbody>
           ${rows.map(r => {
             const alts = altDays(r.day);
             const n = [
@@ -122,6 +133,7 @@ export async function adminCohort(ctx, cid, cohorts) {
               <td class="small"><span class="num">${r.num}.</span> ${bidi(r.title)}</td>
               <td class="small nowrap"><strong>${dayName(r.day)}</strong> ${short(r.day)}</td>
               <td>${n || '<span class="xs muted">—</span>'}</td>
+              <td>${remindCell(r.num, r.past)}</td>
               <td>${r.past ? '<span class="xs muted">התקיים</span>' : `<select class="input sm" data-act="${r.num}" aria-label="שינוי למפגש ${r.num}">
                 <option value="">ללא שינוי</option>
                 <option value="later">לדחות בשבוע, וכל הבאים אחריו</option>
@@ -133,6 +145,13 @@ export async function adminCohort(ctx, cid, cohorts) {
           </tbody></table></div>
           <div class="row" style="gap:12px"><button class="btn" data-save>שמירת הלוח</button>
             <span class="xs muted">אחרי השמירה הלוח מתעדכן אצל המתמחים מיד, וביומנים של מי שנרשם למנוי בדרך כלל תוך כמה שעות.</span></div>`;
+        planBox.querySelectorAll('[data-rh], [data-rm]').forEach(sel => sel.onchange = () => {
+          const n = Number(sel.dataset.rh || sel.dataset.rm);
+          remind[n] = Number(planBox.querySelector(`[data-rh="${n}"]`).value) * 60 + Number(planBox.querySelector(`[data-rm="${n}"]`).value);
+          const td = sel.closest('td'); const off = td.querySelector('.xs');
+          if (!remind[n] && !off) td.querySelector('.row').insertAdjacentHTML('beforeend', '<span class="xs muted">בלי</span>');
+          if (remind[n] && off) off.remove();
+        });
         planBox.querySelectorAll('[data-act]').forEach(sel => sel.onchange = () => {
           const n = Number(sel.dataset.act), v = sel.value;
           if (v === 'later') shiftFrom(n, 1);
@@ -153,7 +172,7 @@ export async function adminCohort(ctx, cid, cohorts) {
           const loc = (f.elements.location.value || '').trim();   // המקום נקרא ברגע השמירה (שינוי שלו לא מצייר מחדש את הטבלה)
           try {
             await api.saveCohortSchedule(cid, { weekday: s.weekday, start: s.start, end: s.end, location: loc },
-              rows.map(r => ({ num: r.num, day: r.day, start: s.start, end: s.end, location: loc, note: r.holiday ? r.holiday.name : '' })));
+              rows.map(r => ({ num: r.num, day: r.day, start: s.start, end: s.end, location: loc, note: r.holiday ? r.holiday.name : '', remind: remind[r.num] ?? 30 })));
             ctx.sessions = await api.getSessions();
             toast('הלוח נשמר');
             ctx.refresh();

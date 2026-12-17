@@ -40,7 +40,7 @@ export class DemoBackend {
       stem: q.stem, options: q.options, source: q.source, verify: !!q.verify };
   }
   _fb(q) {
-    return { question_id: q.id, correct_index: q.correct, explanation: q.explanation, distractor_rationale: q.distractorRationale || {}, quote: q.quote || null,
+    return { question_id: q.id, correct_index: q.correct, explanation: q.explanation, distractor_rationale: q.distractorRationale || {}, quote: q.quote || null, solution: q.solution || null,
       source: q.source, map_topic: q.mapTopic, verify: !!q.verify };
   }
   get role() { return this.s.user?.role; }
@@ -330,7 +330,7 @@ export class DemoBackend {
       const pad = String(n).padStart(2, '0');
       const r = await this._json(`reading/session-${pad}.json`); if (r) readings[n] = r;
       const c = await this._json(`sessions/session-${pad}.json`);
-      if (c) slidesBySession[n] = c.learn.sections.flatMap(x => [x.title, x.title]);
+      if (c?.learn?.sections) slidesBySession[n] = c.learn.sections.flatMap(x => [x.title, x.title]);
     }
     const qs = Object.values(await this._all()).filter(q => q.session);
     return (this._usage = demoUsage({ readings, questions: qs, slidesBySession }));
@@ -414,6 +414,49 @@ export class DemoBackend {
     return { residents: res.size, answered: new Set([...first.values()].map(e => e.user_id)).size, items };
   }
 
+  // מצגת השיעור בהדגמה: אותו חישוב כמו בשרת, על נתוני השימוש של ההדגמה
+  async _deckStats(cid, num) {
+    const people = (await this.cohortOverview(cid)).filter(p => !p.disabled && p.activated_at);
+    const res = new Set(people.map(p => p.id));
+    const ev = (await this.getEvents({ num, kinds: ['q'] })).filter(e => res.has(e.user_id) && e.data?.att === 'session').sort((a, b) => (a.at < b.at ? -1 : 1));
+    const first = new Map();
+    for (const e of ev) { const k = e.user_id + '|' + e.part; if (!first.has(k)) first.set(k, e); }
+    const st = {}, per = {};
+    for (const e of first.values()) {
+      const x = (st[e.part] ??= { n: 0, ok: 0, cw: 0, dist: [0, 0, 0, 0] });
+      x.n++; if (e.data.ok) x.ok++; else if (e.data.conf === 2) x.cw++; x.dist[e.data.choice]++;
+      per[e.user_id] = (per[e.user_id] || 0) + 1;
+    }
+    return { residents: res.size, answered: Object.values(per).filter(v => v >= 5).length, st };
+  }
+  async lessonCandidates(cid, num) {
+    if (!this._staff()) throw new Error('not_allowed');
+    const { residents, answered, st } = await this._deckStats(cid, num);
+    const need = Math.max(Math.min(3, residents), Math.ceil(residents * 0.5), 1);
+    const all = Object.values(await this._all()).filter(q => q.session === num);
+    const score = x => x.n ? (1 - x.ok / x.n) + 0.5 * x.cw / x.n : -1;
+    const items = all.map(q => ({ question_id: q.id, ord: q.ord, map_topic: q.mapTopic, stem: q.stem, options: q.options, correct: q.correct, ...(st[q.id] || { n: 0, ok: 0, cw: 0, dist: [0, 0, 0, 0] }) }))
+      .sort((a, b) => ((a.n >= 3) === (b.n >= 3) ? score(b) - score(a) || a.ord - b.ord : a.n >= 3 ? -1 : 1));
+    const nq = items.filter(x => x.n >= 3).length;
+    const d = this.s.decks?.[num];
+    return { residents, answered, need, questions_with_data: nq, ready: residents > 0 && answered >= need && nq >= 3, items,
+      deck: d ? { created_at: d.created_at, shared: d.shared, ids: d.items.map(x => x.question_id), answered: d.answered } : null };
+  }
+  async saveLessonDeck(cid, num, ids) {
+    const c = await this.lessonCandidates(cid, num);
+    if (!c.ready) throw new Error('not_ready');
+    const by = Object.fromEntries(c.items.map(x => [x.question_id, x]));
+    const items = ids.filter(id => by[id]).map(id => { const { question_id, n, ok, cw, dist } = by[id]; return { question_id, n, ok, cw, dist }; });
+    (this.s.decks ||= {})[num] = { items, residents: c.residents, answered: c.answered, shared: this.s.decks?.[num]?.shared || false, created_at: new Date().toISOString() };
+    this._save(); return { count: items.length };
+  }
+  async shareLessonDeck(cid, num, on) { const d = this.s.decks?.[num]; if (!d) throw new Error('no_deck'); d.shared = !!on; this._save(); return d.shared; }
+  async getLessonDeck(num) {
+    const d = this.s.decks?.[num]; if (!d || (!this._staff() && !d.shared)) return null;
+    const all = await this._all();
+    return { ...d, items: d.items.map(x => { const q = all[x.question_id]; return { ...x, stem: q.stem, options: q.options, map_topic: q.mapTopic, source: q.source,
+      correct: q.correct, explanation: q.explanation, distractor_rationale: q.distractorRationale || {}, quote: q.quote || null, solution: q.solution || null }; }) };
+  }
   async cohortOverview() {
     const people = DEMO_PEOPLE.map(([n, e, last, acc], i) => ({ id: 'p' + i, full_name: n, email: e, disabled: false, invited_at: new Date(Date.now() - 20 * DAY).toISOString(),
       activated_at: last == null ? null : new Date(Date.now() - 18 * DAY).toISOString(),

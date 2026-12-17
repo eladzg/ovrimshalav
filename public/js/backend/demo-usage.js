@@ -68,7 +68,7 @@ export function demoUsage({ readings, questions, slidesBySession }) {
       const at = dayAt(q.session === 1 ? 6 : 14);
       const b = { easy: -1.1, medium: 0, hard: 1.1 }[q.difficulty] ?? 0;
       const pc = flawed ? 1 / (1 + Math.exp(-(-theta * 2.2 - 0.2))) : 1 / (1 + Math.exp(-(theta * 1.3 - b)));
-      const ok = R() < pc;
+      const ok = R() < pc && !(flawed && theta > 0.3) || (flawed && theta < -0.3);   // בשאלה הפגומה: החזקים טועים, החלשים צודקים
       const wrong = [0, 1, 2, 3].filter(i => i !== q.correct);
       const order = [...wrong].sort((x, y) => hash(q.id + x) - hash(q.id + y));
       const r = R();

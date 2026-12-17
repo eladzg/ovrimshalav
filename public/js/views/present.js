@@ -2,6 +2,7 @@
 import { esc, rich, bidi, icon, LETTERS, constellation, icdAttr } from '../ui.js';
 import { renderBlocks, wireBlocks } from './blocks.js';
 import { topicName } from './common.js';
+import { deckSeq, deckScreen, deckMaxReveal } from './lessondeck.js';
 
 export default async function presentView(ctx, r) {
   if (!ctx.isStaff()) { ctx.go(''); return null; }
@@ -10,6 +11,8 @@ export default async function presentView(ctx, r) {
   if (!notesMode && r.query?.get('jit')) return jitView(ctx, num);
   const [lect, content] = await Promise.all([ctx.api.getSessionLecturer(num), ctx.api.getSessionContent(num)]);
   const s = (ctx.sessions.length ? ctx.sessions : await ctx.api.getSessions()).find(x => x.num === num);
+  // מצגת השיעור שנבנתה מנתוני המחזור. במפגשים בלי שקפים מוכנים זו המצגת היחידה
+  if (!notesMode && (r.query?.get('deck') || !lect?.screens?.length)) return lessonDeckView(ctx, s, num);
   if (!lect?.screens?.length) return { main: `<div class="card empty">אין מסכים מוגדרים למפגש הזה.</div>`, active: 'sessions' };
 
   // הרכבת רשימת המסכים לפי מערך הזמנים
@@ -53,6 +56,18 @@ export default async function presentView(ctx, r) {
   const maxReveal = x => x.kind === 'points' && x.stepwise ? x.points.length - 1 : x.kind === 'case' ? ((content?.discussion?.cases || [])[x.ref ?? 0]?.stages.length ?? 1) - 1 : x.kind === 'check' ? 1 : 0;
 
   return presenter(ctx, { num, seq, segs, chan, saved, KEY, screenHtml, maxReveal, notes: true });
+}
+
+async function lessonDeckView(ctx, s, num) {
+  const deck = await ctx.api.getLessonDeck(num).catch(() => null);
+  const back = `<a class="btn" href="#/session/${num}/lecturer">ללשונית המרצה</a>`;
+  if (!deck?.items?.length) return { active: 'sessions', title: `מצגת השיעור · מפגש ${num}`, main: `<div class="card empty stack"><p>עוד לא נוצרה מצגת שיעור למפגש הזה. יוצרים אותה בלשונית המרצה, כשמספיק מתמחים ענו על שאלות המפגש.</p>${back}</div>` };
+  const seq = deckSeq(deck);
+  const segs = [{ title: 'פתיחה', min: 3 }, ...deck.items.map((x, k) => ({ title: `שאלה ${k + 1}`, min: Math.max(6, Math.floor(80 / deck.items.length)) })), { title: 'סיכום', min: 5 }];
+  const KEY = 'stagea-deck-' + num;
+  const chan = new BroadcastChannel(KEY);
+  const saved = JSON.parse(sessionStorage.getItem(KEY) || '{}');
+  return presenter(ctx, { num, seq, segs, chan, saved, KEY, screenHtml: (x, rv) => deckScreen(ctx, s, deck, x, rv), maxReveal: deckMaxReveal, notes: false, title: `מצגת השיעור · מפגש ${num}` });
 }
 
 // הוראה בזמן אמת: שלושת המושגים שהמחזור פספס בשאלות ההכנה, כמסכי פתיחה למפגש

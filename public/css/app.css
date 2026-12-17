@@ -809,3 +809,16 @@ body.route-loading::before { content: ''; position: fixed; top: 0; inset-inline:
 @keyframes route-load { from { background-position: -40% 0; } to { background-position: 140% 0; } }
 @media (prefers-reduced-motion: reduce) { body.route-loading::before { animation: none; background: var(--blue); opacity: .5; } }
 body.route-loading { cursor: progress; }
+
+/* פתרון בשלבים ו"חשוב לזכור" (משוב לשאלה ומצגת השיעור) */
+.remember { background: var(--hy-bg); border-inline-start: 5px solid var(--orange); border-radius: 10px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; }
+.remember strong { font-size: .85rem; }
+.fold.sol summary { padding-block: 6px; }
+.present .deck-stem { font-size: clamp(1.2rem, .8rem + 1.4vw, 2.2rem); line-height: 1.45; font-weight: 600; }
+.present .deck-stem.small-stem { font-size: clamp(1rem, .7rem + .9vw, 1.5rem); color: #CBD3DE; }
+.present .deck-steps { display: flex; flex-direction: column; gap: 1.6vh; padding-inline-start: 1.3em; font-size: clamp(1.05rem, .7rem + 1.1vw, 1.9rem); line-height: 1.5; max-width: 70ch; }
+.present .deck-others { display: flex; flex-direction: column; gap: 1vh; color: #CBD3DE; font-size: clamp(.95rem, .65rem + .8vw, 1.4rem); max-width: 70ch; }
+.present .deck-others b { color: var(--blue-soft); margin-inline-end: .4em; }
+.present .deck-src .src-q { background: #1F2A3B; color: #E6EAF0; border-radius: 10px; padding: 1.6vh 1.6vw; max-width: 70ch; }
+.present .deck-src .src-q blockquote { font-size: clamp(1rem, .7rem + .9vw, 1.5rem); }
+.present .stage:has(.deck-steps) { align-items: safe center; overflow: auto; }

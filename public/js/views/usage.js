@@ -152,7 +152,7 @@ export default async function meView(ctx) {
 }
 
 // ---------- התדריך למרצה, בראש לשונית "למרצה" ----------
-export async function lecturerBrief(ctx, s) {
+export async function lecturerBrief(ctx, s, { jit: withJit = true } = {}) {
   const { api } = ctx;
   const cohorts = await api.cohorts().catch(() => []);
   const cid = localStorage.getItem('stagea-cohort') || cohorts[0]?.id;
@@ -164,7 +164,7 @@ export async function lecturerBrief(ctx, s) {
   if (!res.size) return '';
   const f = funnel(evR, s.num, reading, res);
   const qst = questionStats(evR, {}, res);
-  const jit = await api.jitBrief(cid, s.num).catch(() => null);
+  const jit = withJit ? await api.jitBrief(cid, s.num).catch(() => null) : null;
   const items = jit?.items || [];
   const suspect = new Set(qst.filter(x => x.n >= 8 && x.rpb != null && x.rpb < -0.15).map(x => x.qid));
   const rs = reading ? readingStats(evR, reading, res) : null;

@@ -31,25 +31,33 @@ export default async function sessionView(ctx, r) {
     return { active: 'sessions', title: `מפגש ${num}`, main: head + `<div class="card empty">${icon('lock', 28)}<p>החומר ייפתח לקראת המפגש. רוצים לקבל אותו מוקדם יותר? אפשר לבקש מהמרצה.</p></div>` };
   }
   const content = await ctx.api.getSessionContent(num);
-  if (!content || !content.learn?.sections) {
+  if (!content) {
     return { active: 'sessions', title: `מפגש ${num}`, main: head + `<div class="card empty">החומר של המפגש הזה עוד בהכנה.</div>` };
   }
 
   let body = '', mount = () => {};
   if (tab === 'prep') ({ body, mount } = await readingTab(ctx, s, r.params[2] && decodeURIComponent(r.params[2]), r.query.get('b')));
-  else if (tab === 'learn') ({ body, mount } = deckTab(ctx, s, content.learn, r.query.get('view'), r.query.get('s')));
+  else if (tab === 'learn') {
+    // מפגשים עם שקפים מוכנים (מפגש 1) מציגים אותם. בשאר, מצגת השיעור נבנית מנתוני המחזור ומשותפת בידי המרצה
+    if (content.learn?.sections?.length) ({ body, mount } = deckTab(ctx, s, content.learn, r.query.get('view'), r.query.get('s')));
+    else ({ body, mount } = await (await import('./lessondeck.js')).residentDeckTab(ctx, s));
+  }
   else if (tab === 'practice') ({ body, mount } = await practiceTab(ctx, s));
   else if (tab === 'listen') ({ body, mount } = await (await import('./podcast.js')).podcastTab(ctx, s));
   else if (tab === 'discussion') ({ body, mount } = discussionTab(content.discussion));
   else if (tab === 'recording') ({ body, mount } = await (await import('./recordings.js')).recordingTab(ctx, s));
   else if (tab === 'lecturer' && staff) {
-    ({ body, mount } = lecturerTab(await ctx.api.getSessionLecturer(num), s));
+    const lect = await ctx.api.getSessionLecturer(num);
+    ({ body, mount } = lecturerTab(lect, s));
+    // מפגש עם שקפים מוכנים (מפגש 1) שומר את שקפי החיזוק. בשאר, מצגת השיעור היא המצגת היחידה, והיא כבר בנויה מהשאלות הקשות
+    const prebuilt = !!lect?.screens?.length;
+    const dk = prebuilt ? { html: '' } : await (await import('./lessondeck.js')).deckCard(ctx, s).catch(() => ({ html: '' }));
     // הסקירה לפני המפגש מחושבת מנתוני השימוש וזה לוקח זמן: הלשונית נפתחת מיד, והסקירה נכנסת כשהיא מוכנה
-    body = '<div data-brief></div>' + body;
-    mount = root => import('./usage.js').then(({ lecturerBrief }) => lecturerBrief(ctx, s)).then(h => {
+    body = dk.html + '<div data-brief></div>' + body;
+    mount = root => { dk.mount?.(root); return import('./usage.js').then(({ lecturerBrief }) => lecturerBrief(ctx, s, { jit: prebuilt })).then(h => {
       const el = root.querySelector('[data-brief]'); if (!el) return;
       if (h) el.outerHTML = h; else el.remove();
-    }).catch(() => root.querySelector('[data-brief]')?.remove());
+    }).catch(() => root.querySelector('[data-brief]')?.remove()); };
   }
 
   // שאלה חופשית על החומר של המפגש הזה (כשיש פרק קריאה)
@@ -119,18 +127,18 @@ function lecturerTab(l, s) {
   const total = (l.plan || []).reduce((a, p) => a + p.min, 0);
   return {
     body: `
-    <section class="card stack"><div class="row between"><h2>מטרות למידה</h2><a class="btn" href="#/present/${s.num}">${icon('screen', 18)} הצגת השיעור במסך מלא</a></div>
+    <section class="card stack"><div class="row between"><h2>מטרות למידה</h2>${l.screens?.length ? `<a class="btn" href="#/present/${s.num}">${icon('screen', 18)} הצגת השיעור במסך מלא</a>` : ''}</div>
       <ol>${(l.objectives || []).map(o => `<li>${rich(o)}</li>`).join('')}</ol></section>
-    <section class="card stack"><h2>תוכנית השיעור · ${total} דקות</h2>
+    ${l.plan?.length ? `<section class="card stack"><h2>תוכנית השיעור · ${total} דקות</h2>
       <div class="table-wrap"><table class="data"><thead><tr><th>דקות</th><th>חלק</th><th>מה עושים</th><th>מסכים</th></tr></thead><tbody>
       ${(l.plan || []).map(p => `<tr><td class="num">${p.min}</td><td><strong>${bidi(p.title)}</strong></td><td class="small">${rich(p.what || '')}</td><td class="xs muted">${(p.screens || []).length}</td></tr>`).join('')}
-      </tbody></table></div></section>
-    <section class="card stack"><h2>טעויות נפוצות של מתמחים</h2><ul>${(l.pitfalls || []).map(p => `<li>${rich(p)}</li>`).join('')}</ul></section>
-    <section class="card stack"><h2>שאלות לשאול את הכיתה</h2>
+      </tbody></table></div></section>` : ''}
+    ${l.pitfalls?.length ? `<section class="card stack"><h2>טעויות נפוצות של מתמחים</h2><ul>${l.pitfalls.map(p => `<li>${rich(p)}</li>`).join('')}</ul></section>` : ''}
+    ${l.checks?.length ? `<section class="card stack"><h2>שאלות לשאול את הכיתה</h2>
       ${(l.checks || []).map((c, i) => `<details class="fold"><summary><span>${i + 1}. ${rich(c.q)}</span></summary><div class="body small">
         <ol type="1" style="list-style:none;padding:0">${c.options.map((o, k) => `<li>${LETTERS[k]}. ${rich(o)}${k === c.answer ? ' <span class="chip ok">נכון</span>' : ''}</li>`).join('')}</ol>
-        <div>${rich(c.explain)}</div></div></details>`).join('')}</section>
-    <section class="card stack"><h2>מה להגיד בכל מסך</h2>
-      ${(l.screens || []).map((x, i) => `<div class="stack" style="gap:4px;border-bottom:1px solid var(--line);padding-bottom:10px"><strong>${i + 1}. ${bidi(x.title || x.q || '')}</strong><div class="small">${rich(x.notes || '')}</div></div>`).join('')}</section>`,
+        <div>${rich(c.explain)}</div></div></details>`).join('')}</section>` : ''}
+    ${l.screens?.length ? `<section class="card stack"><h2>מה להגיד בכל מסך</h2>
+      ${l.screens.map((x, i) => `<div class="stack" style="gap:4px;border-bottom:1px solid var(--line);padding-bottom:10px"><strong>${i + 1}. ${bidi(x.title || x.q || '')}</strong><div class="small">${rich(x.notes || '')}</div></div>`).join('')}</section>` : ''}`,
   };
 }

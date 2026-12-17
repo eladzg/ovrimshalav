@@ -202,6 +202,14 @@ export class SupabaseBackend {
   requestDeletion(note = '') { return this._rpc('request_deletion', { p_note: note }); }
   cancelDeletion() { return this._rpc('cancel_deletion_request'); }
   setExamTime(userId, pct) { return this._rpc('set_exam_time', { p_user: userId, p_pct: pct }); }
+  // ---------- מצגת השיעור ----------
+  lessonCandidates(cid, num) { return this._rpc('lesson_deck_candidates', { p_cohort: cid, p_num: num }); }
+  saveLessonDeck(cid, num, ids) { return this._rpc('save_lesson_deck', { p_cohort: cid, p_num: num, p_ids: ids }); }
+  shareLessonDeck(cid, num, on) { return this._rpc('set_lesson_deck_shared', { p_cohort: cid, p_num: num, p_shared: !!on }); }
+  async getLessonDeck(num) {
+    const cid = this.role === 'resident' ? null : await this.recordingCohort();
+    return this._rpc('get_lesson_deck', { p_num: num, p_cohort: cid });
+  }
   jitBrief(cid, num, limit = 3) { return this._rpc('jit_brief', { p_cohort: cid, p_num: num, p_limit: limit }); }
   // ---------- הקלטות של מפגשים ----------
   async recordingCohort() {

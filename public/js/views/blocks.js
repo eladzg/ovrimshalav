@@ -3,6 +3,13 @@ import { esc, rich, bidi, icon, LETTERS } from '../ui.js';
 
 // tag: מסמן כל בלוק ב-data-b כדי שמדידת הקריאה תדע באיזו פסקה נמצאים
 // מובאה קצרה מהמקור, מילה במילה, עם הפניה מדויקת (ראו docs/CONTENT-RULES.md)
+// הפתרון בשלבים ו"חשוב לזכור" של שאלה (כשיש). מופיע אחרי שעונים, ובמצגת השיעור
+export function solutionHtml(sol, open = false) {
+  if (!sol?.steps?.length && !sol?.remember) return '';
+  return `${sol.steps?.length ? `<details class="fold sol"${open ? ' open' : ''}><summary><span class="small">הפתרון בשלבים</span></summary>
+      <ol class="body small stack" style="gap:6px;margin:0">${sol.steps.map(x => `<li>${rich(x)}</li>`).join('')}</ol></details>` : ''}
+    ${sol.remember ? `<div class="remember"><strong>חשוב לזכור</strong><div>${rich(sol.remember)}</div></div>` : ''}`;
+}
 export function srcQuote(q) {
   const t = (/^[a-z]/.test(q.quote) ? '…' : '') + q.quote + (/[.?!”"]$/.test(q.quote) ? '' : '…');
   return `<figure class="src-q"><blockquote lang="en" dir="ltr">${esc(t)}</blockquote>

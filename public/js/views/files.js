@@ -1,5 +1,5 @@
 // קבצים משותפים של המחזור: תיקייה באתר, וקישור לתיקייה חיצונית (Google Drive, OneDrive) שהצוות קובע.
-// כל חברי המחזור והצוות רואים ומעלים; מוחקים מי שהעלה או הצוות. ההרשאות נאכפות בשרת.
+// חברי המחזור רואים ומורידים; רק הצוות שמלמד את המחזור מעלה ומוחק. ההרשאות נאכפות בשרת.
 import { esc, bidi, icon, toast, confirmBox } from '../ui.js';
 
 const size = b => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
@@ -20,7 +20,7 @@ export default async function filesView(ctx) {
       <span style="flex:1;min-width:200px"><span style="font-weight:600;display:block;word-break:break-word">${fname(f.name)}</span>
         <span class="xs muted">${f.num ? `מפגש ${f.num} · ` : ''}${esc(f.by || '')}${f.by ? ' · ' : ''}${when(f.created_at)} · <bdi dir="ltr">${size(f.size_bytes)}</bdi></span></span>
       <button class="btn secondary sm" data-get>${icon('download', 16)} הורדה</button>
-      ${f.mine || staff ? '<button class="btn ghost sm" data-del>מחיקה</button>' : ''}
+      ${staff ? '<button class="btn ghost sm" data-del>מחיקה</button>' : ''}
     </li>`;
 
   const main = `
@@ -36,16 +36,16 @@ export default async function filesView(ctx) {
           <button class="btn secondary">שמירה</button></form></section>` : ''}
     <section class="card stack" aria-labelledby="fu-h">
       <div class="row between" style="gap:10px;flex-wrap:wrap"><h2 id="fu-h" style="margin:0">קבצים באתר</h2>
-        <span class="row" style="gap:8px;flex-wrap:wrap">
+        ${staff ? `<span class="row" style="gap:8px;flex-wrap:wrap">
           <select class="input sm" data-num aria-label="שיוך למפגש" style="width:auto;flex:none"><option value="">בלי שיוך למפגש</option>
             ${sessions.map(s => `<option value="${s.num}">מפגש ${s.num}</option>`).join('')}</select>
-          <label class="btn" style="cursor:pointer">${icon('upload', 16)} העלאת קובץ<input type="file" data-file class="sr-only"></label></span></div>
+          <label class="btn" style="cursor:pointer">${icon('upload', 16)} העלאת קובץ<input type="file" data-file class="sr-only"></label></span>` : ''}</div>
       <progress max="1" value="0" data-prog hidden style="width:100%"></progress>
       ${files.length ? `<div><select class="input sm" data-filter aria-label="סינון לפי מפגש" style="width:auto;flex:none"><option value="">כל הקבצים</option>
           ${[...new Set(files.map(f => f.num).filter(Boolean))].sort((a, b) => a - b).map(n => `<option value="${n}">מפגש ${n}${title(n) ? ': ' + esc(title(n).slice(0, 40)) : ''}</option>`).join('')}</select></div>
         <ul class="list-box stack" data-list style="list-style:none;margin:0;padding:0">${files.map(row).join('')}</ul>`
-        : '<p class="muted" style="margin:0">עוד אין קבצים. אפשר להעלות סיכום, מאמר או מצגת, וכל המחזור יראה אותם כאן.</p>'}
-      <p class="xs muted" style="margin:0">עד 50 MB לקובץ. הקבצים גלויים רק למחזור ולמרצים שלו. אין להעלות מידע מזהה של מטופלים.</p>
+        : `<p class="muted" style="margin:0">${staff ? 'עוד אין קבצים. אפשר להעלות סיכום, מאמר או מצגת, וכל המחזור יראה אותם כאן.' : 'עוד אין קבצים. קבצים שהמרצים יעלו יופיעו כאן.'}</p>`}
+      <p class="xs muted" style="margin:0">${staff ? 'עד 50 MB לקובץ. ' : ''}הקבצים גלויים רק למחזור ולמרצים שלו${staff ? '. אין להעלות מידע מזהה של מטופלים' : ', ואין להעביר אותם הלאה'}.</p>
     </section>`;
 
   return {
@@ -59,7 +59,7 @@ export default async function filesView(ctx) {
         catch (err) { toast('לא נשמר: ' + err.message); }
       });
       const inp = root.querySelector('[data-file]'), prog = root.querySelector('[data-prog]');
-      inp.addEventListener('change', async () => {
+      inp?.addEventListener('change', async () => {
         const file = inp.files[0]; if (!file) return;
         if (file.size > MAX) { toast('הקובץ גדול מ-50 MB. לקובץ כזה עדיף התיקייה החיצונית.', 6000); inp.value = ''; return; }
         prog.hidden = false; prog.value = 0;
